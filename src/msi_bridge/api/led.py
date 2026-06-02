@@ -25,3 +25,59 @@ async def post_color(req: SetColorRequest, request: Request):
 async def post_style(req: SetStyleRequest, request: Request):
     await _ctrl(request).set_style(req.type, req.index, req.style)
     return Response(status_code=204)
+
+
+@router.post("/brightness", status_code=204)
+async def post_brightness(req: SetBrightnessRequest, request: Request):
+    ctrl = _ctrl(request)
+    area = ctrl.get_area(req.type, req.index)
+    if area is None:
+        raise HTTPException(status_code=404, detail={
+            "code": "MLAPI_DEVICE_NOT_FOUND",
+            "mlapi_code": -102,
+            "message": f"Unknown area ({req.type}, {req.index})",
+            "function": "POST /led/brightness",
+        })
+    if area.max_bright == 0:
+        raise HTTPException(status_code=409, detail={
+            "code": "MLAPI_NOT_SUPPORTED",
+            "mlapi_code": -103,
+            "message": "brightness not supported for this area",
+            "function": "POST /led/brightness",
+        })
+    if req.level > area.max_bright:
+        raise HTTPException(status_code=422, detail=[{
+            "type": "value_error",
+            "loc": ["body", "level"],
+            "msg": f"level {req.level} exceeds max_bright={area.max_bright}",
+        }])
+    await ctrl.set_brightness(req.type, req.index, req.level)
+    return Response(status_code=204)
+
+
+@router.post("/speed", status_code=204)
+async def post_speed(req: SetSpeedRequest, request: Request):
+    ctrl = _ctrl(request)
+    area = ctrl.get_area(req.type, req.index)
+    if area is None:
+        raise HTTPException(status_code=404, detail={
+            "code": "MLAPI_DEVICE_NOT_FOUND",
+            "mlapi_code": -102,
+            "message": f"Unknown area ({req.type}, {req.index})",
+            "function": "POST /led/speed",
+        })
+    if area.max_speed == 0:
+        raise HTTPException(status_code=409, detail={
+            "code": "MLAPI_NOT_SUPPORTED",
+            "mlapi_code": -103,
+            "message": "speed not supported for this area",
+            "function": "POST /led/speed",
+        })
+    if req.speed > area.max_speed:
+        raise HTTPException(status_code=422, detail=[{
+            "type": "value_error",
+            "loc": ["body", "speed"],
+            "msg": f"speed {req.speed} exceeds max_speed={area.max_speed}",
+        }])
+    await ctrl.set_speed(req.type, req.index, req.speed)
+    return Response(status_code=204)
