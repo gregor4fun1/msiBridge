@@ -89,7 +89,8 @@ class MysticLightController:
     async def initialize(self) -> None:
         try:
             await self._load_dll()
-            await self._call(self._dll.MLAPI_Initialize)
+            rc = await self._call(self._dll.MLAPI_Initialize)
+            raise_for_status(rc, function="MLAPI_Initialize")
             self._install_notify_callback()
             await self._build_inventory()
             logger.info("SDK initialised: %d areas", len(self._areas))
@@ -130,6 +131,14 @@ class MysticLightController:
         """Run a single SDK function on the worker thread, return its int rc."""
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._executor, fn, *args)
+
+    def _require_initialized(self, function: str) -> None:
+        if not self.initialized:
+            raise MLAPIStatusError(
+                -4,
+                function=function,
+                message=self._init_error or "SDK not initialized",
+            )
 
     def _install_notify_callback(self) -> None:
         from msi_bridge.sdk.bindings import CALLBACK_TYPE
@@ -228,6 +237,7 @@ class MysticLightController:
         return 0  # NOT_SUPPORTED → expose as 0
 
     async def set_style(self, type_: str, index: int, style: str) -> None:
+        self._require_initialized("MLAPI_SetLedStyle")
         async with self._lock:
             rc = await self._call(
                 self._dll.MLAPI_SetLedStyle,
@@ -253,6 +263,7 @@ class MysticLightController:
         index: int,
         colors: list[tuple[int, int, int]],
     ) -> None:
+        self._require_initialized("MLAPI_SetLedColorsSync")
         async with self._lock:
             area = self._area_index.get((type_, index))
             if area is None:
@@ -294,6 +305,7 @@ class MysticLightController:
                 destroy_safearray(led_names_sa)
 
     async def set_color(self, type_: str, index: int, r: int, g: int, b: int) -> None:
+        self._require_initialized("MLAPI_SetLedColor")
         async with self._lock:
             area = self._area_index.get((type_, index))
             if area is None:
@@ -314,6 +326,7 @@ class MysticLightController:
             raise_for_status(rc, function="MLAPI_SetLedColor")
 
     async def set_brightness(self, type_: str, index: int, level: int) -> None:
+        self._require_initialized("MLAPI_SetLedBright")
         async with self._lock:
             area = self._area_index.get((type_, index))
             if area is None:
@@ -329,6 +342,7 @@ class MysticLightController:
             raise_for_status(rc, function="MLAPI_SetLedBright")
 
     async def set_speed(self, type_: str, index: int, level: int) -> None:
+        self._require_initialized("MLAPI_SetLedSpeed")
         async with self._lock:
             area = self._area_index.get((type_, index))
             if area is None:
@@ -344,6 +358,7 @@ class MysticLightController:
             raise_for_status(rc, function="MLAPI_SetLedSpeed")
 
     async def get_state(self, type_: str, index: int) -> LedAreaState:
+        self._require_initialized("MLAPI_GetLedColor")
         async with self._lock:
             area = self._area_index.get((type_, index))
             if area is None:
