@@ -199,3 +199,12 @@ class MysticLightController:
         if rc == MLAPI_OK:
             return int(out.value)
         return 0  # NOT_SUPPORTED → expose as 0
+
+    async def set_style(self, type_: str, index: int, style: str) -> None:
+        async with self._lock:
+            rc = await self._call(
+                self._dll.MLAPI_SetLedStyle,
+                BSTR(type_), c_uint32(index), BSTR(style),
+            )
+            raise_for_status(rc, function="MLAPI_SetLedStyle")
+            self._style_cache[(type_, index)] = style
