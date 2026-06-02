@@ -1,4 +1,3 @@
-import pytest
 
 from msi_bridge.sdk.controller import MysticLightController
 

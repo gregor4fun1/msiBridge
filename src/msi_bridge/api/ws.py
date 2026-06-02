@@ -165,7 +165,8 @@ async def _reader_loop(session: WsSession) -> None:
         ctype = msg.get("type")
         if ctype == "frame":
             area = msg.get("area") or {}
-            type_ = area.get("type"); idx = area.get("index")
+            type_ = area.get("type")
+            idx = area.get("index")
             if not isinstance(type_, str) or not isinstance(idx, int):
                 await session.socket.send_json({
                     "type": "error", "req_id": msg.get("req_id"),

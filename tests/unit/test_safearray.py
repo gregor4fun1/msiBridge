@@ -1,4 +1,3 @@
-import pytest
 
 from msi_bridge.sdk.safearray import (
     bstr_safearray_to_list,

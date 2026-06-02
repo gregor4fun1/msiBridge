@@ -1,4 +1,3 @@
-from pathlib import Path
 
 from msi_bridge.config import Settings
 

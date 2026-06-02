@@ -6,7 +6,7 @@ import ctypes
 import logging
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from ctypes import byref, c_uint32, c_void_p, pointer
+from ctypes import c_uint32, c_void_p, pointer
 from pathlib import Path
 from typing import Any
 
@@ -350,7 +350,9 @@ class MysticLightController:
                 raise MLAPIStatusError(-102, function="get_state",
                                         message=f"Unknown area ({type_}, {index})")
             # Color
-            r = c_uint32(); g = c_uint32(); b = c_uint32()
+            r = c_uint32()
+            g = c_uint32()
+            b = c_uint32()
             rc = await self._call(
                 self._dll.MLAPI_GetLedColor,
                 BSTR(type_), c_uint32(index),

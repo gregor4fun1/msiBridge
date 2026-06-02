@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from comtypes import BSTR
 
-from msi_bridge.sdk.safearray import bstr_safearray_to_list, list_to_bstr_safearray
+from msi_bridge.sdk.safearray import list_to_bstr_safearray
 
 # Status codes (subset)
 MLAPI_OK = 0
@@ -203,7 +203,9 @@ class FakeMlapiDll:
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
         r, g, b = self.current_color.get((_bstr_str(type_), _to_int(index)), (0, 0, 0))
-        pr.contents.value = r; pg.contents.value = g; pb.contents.value = b
+        pr.contents.value = r
+        pg.contents.value = g
+        pb.contents.value = b
         return MLAPI_OK
 
     def MLAPI_GetLedStyle(self, type_, index, p_style) -> int:
@@ -301,7 +303,9 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_SetLedBright(self, type_, index, level) -> int:
-        type_s = _bstr_str(type_); idx = _to_int(index); lvl = _to_int(level)
+        type_s = _bstr_str(type_)
+        idx = _to_int(index)
+        lvl = _to_int(level)
         self._record("MLAPI_SetLedBright", type_s, idx, lvl)
         a = self._area(type_s, idx)
         if a is None:
@@ -314,7 +318,9 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_SetLedSpeed(self, type_, index, level) -> int:
-        type_s = _bstr_str(type_); idx = _to_int(index); lvl = _to_int(level)
+        type_s = _bstr_str(type_)
+        idx = _to_int(index)
+        lvl = _to_int(level)
         self._record("MLAPI_SetLedSpeed", type_s, idx, lvl)
         a = self._area(type_s, idx)
         if a is None:

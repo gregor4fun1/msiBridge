@@ -6,18 +6,13 @@ are freed even on error paths.
 """
 from __future__ import annotations
 
-import ctypes
-from ctypes import POINTER, byref, c_long, c_void_p, cast
+from ctypes import POINTER, c_void_p, cast
 
 from comtypes import BSTR
-from comtypes.automation import VT_BSTR
 from comtypes.safearray import _safearray_type_cache  # noqa: F401  (ensures loaded)
 from comtypes.safearray import _midlSAFEARRAY
 from comtypes._safearray import (
     SafeArrayDestroy,
-    SafeArrayGetLBound,
-    SafeArrayGetUBound,
-    SafeArrayGetElement,
     tagSAFEARRAY,
 )
 
