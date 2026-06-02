@@ -42,6 +42,19 @@ def _bstr_str(arg: Any) -> str:
     return str(arg)
 
 
+def _to_int(arg: Any) -> int:
+    """Accept either a plain int or a ctypes integer (c_uint32 etc.).
+
+    In Python 3.14 int(c_uint32(x)) raises ValueError because ctypes no
+    longer delegates __int__ to the raw bytes; use .value instead.
+    """
+    if isinstance(arg, int):
+        return arg
+    if hasattr(arg, "value"):
+        return int(arg.value)
+    return int(arg)
+
+
 class FakeMlapiDll:
     """Fake DLL behaving like the MSI Mystic Light SDK.
 
@@ -126,7 +139,7 @@ class FakeMlapiDll:
 
     def MLAPI_GetErrorMessage(self, code, out_bstr) -> int:
         msg = f"Fake error {int(code) if hasattr(code, '__int__') else code}"
-        out_bstr.contents = BSTR(msg)
+        out_bstr.contents.value = msg
         return MLAPI_OK
 
     def MLAPI_GetDeviceInfo(self, p_types, p_counts) -> int:
@@ -152,19 +165,19 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_GetDeviceNameEx(self, type_, index, out_bstr) -> int:
-        self._record("MLAPI_GetDeviceNameEx", _bstr_str(type_), int(index))
+        self._record("MLAPI_GetDeviceNameEx", _bstr_str(type_), _to_int(index))
         d = self._device(_bstr_str(type_))
         if d is None:
             return MLAPI_DEVICE_NOT_FOUND
-        out_bstr.contents = BSTR(d.device_name)
+        out_bstr.contents.value = d.device_name
         return MLAPI_OK
 
     def MLAPI_GetLedInfo(self, type_, index, p_name, p_styles) -> int:
-        self._record("MLAPI_GetLedInfo", _bstr_str(type_), int(index))
-        a = self._area(_bstr_str(type_), int(index))
+        self._record("MLAPI_GetLedInfo", _bstr_str(type_), _to_int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
-        p_name.contents = BSTR(a["name"])
+        p_name.contents.value = a["name"]
         sa = list_to_bstr_safearray(list(a["styles"]))
         self._allocated.append(sa)
         p_styles.contents.value = sa.value
@@ -185,25 +198,25 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_GetLedColor(self, type_, index, pr, pg, pb) -> int:
-        self._record("MLAPI_GetLedColor", _bstr_str(type_), int(index))
-        a = self._area(_bstr_str(type_), int(index))
+        self._record("MLAPI_GetLedColor", _bstr_str(type_), _to_int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
-        r, g, b = self.current_color.get((_bstr_str(type_), int(index)), (0, 0, 0))
+        r, g, b = self.current_color.get((_bstr_str(type_), _to_int(index)), (0, 0, 0))
         pr.contents.value = r; pg.contents.value = g; pb.contents.value = b
         return MLAPI_OK
 
     def MLAPI_GetLedStyle(self, type_, index, p_style) -> int:
-        self._record("MLAPI_GetLedStyle", _bstr_str(type_), int(index))
-        a = self._area(_bstr_str(type_), int(index))
+        self._record("MLAPI_GetLedStyle", _bstr_str(type_), _to_int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
-        s = self.current_style.get((_bstr_str(type_), int(index)), a["styles"][0])
-        p_style.contents = BSTR(s)
+        s = self.current_style.get((_bstr_str(type_), _to_int(index)), a["styles"][0])
+        p_style.contents.value = s
         return MLAPI_OK
 
     def MLAPI_GetLedMaxBright(self, type_, index, p_lvl) -> int:
-        a = self._area(_bstr_str(type_), int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
         if a["max_bright"] == 0:
@@ -212,14 +225,14 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_GetLedBright(self, type_, index, p_lvl) -> int:
-        a = self._area(_bstr_str(type_), int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None or a["max_bright"] == 0:
             return MLAPI_NOT_SUPPORTED if a else MLAPI_DEVICE_NOT_FOUND
-        p_lvl.contents.value = self.current_bright.get((_bstr_str(type_), int(index)), 0)
+        p_lvl.contents.value = self.current_bright.get((_bstr_str(type_), _to_int(index)), 0)
         return MLAPI_OK
 
     def MLAPI_GetLedMaxSpeed(self, type_, index, p_lvl) -> int:
-        a = self._area(_bstr_str(type_), int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None:
             return MLAPI_DEVICE_NOT_FOUND
         if a["max_speed"] == 0:
@@ -228,16 +241,16 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_GetLedSpeed(self, type_, index, p_lvl) -> int:
-        a = self._area(_bstr_str(type_), int(index))
+        a = self._area(_bstr_str(type_), _to_int(index))
         if a is None or a["max_speed"] == 0:
             return MLAPI_NOT_SUPPORTED if a else MLAPI_DEVICE_NOT_FOUND
-        p_lvl.contents.value = self.current_speed.get((_bstr_str(type_), int(index)), 0)
+        p_lvl.contents.value = self.current_speed.get((_bstr_str(type_), _to_int(index)), 0)
         return MLAPI_OK
 
     def MLAPI_SetLedColor(self, type_, index, r, g, b) -> int:
         type_s = _bstr_str(type_)
-        idx = int(index)
-        self._record("MLAPI_SetLedColor", type_s, idx, int(r), int(g), int(b))
+        idx = _to_int(index)
+        self._record("MLAPI_SetLedColor", type_s, idx, _to_int(r), _to_int(g), _to_int(b))
         self._maybe_delay("MLAPI_SetLedColor")
         if (rc := self._maybe_override("MLAPI_SetLedColor")) is not None:
             return rc
@@ -248,11 +261,11 @@ class FakeMlapiDll:
         style = self.current_style.get((type_s, idx))
         if style not in {"No animation", "Static", "NoAnimation"}:
             return MLAPI_OK
-        self.current_color[(type_s, idx)] = (int(r), int(g), int(b))
+        self.current_color[(type_s, idx)] = (_to_int(r), _to_int(g), _to_int(b))
         return MLAPI_OK
 
     def MLAPI_SetLedColors(self, type_, index, p_names, p_r, p_g, p_b) -> int:
-        self._record("MLAPI_SetLedColors", _bstr_str(type_), int(index))
+        self._record("MLAPI_SetLedColors", _bstr_str(type_), _to_int(index))
         return MLAPI_OK
 
     def MLAPI_SetLedColorsSync(self, type_, p_names, p_r, p_g, p_b) -> int:
@@ -267,16 +280,16 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_SetLedColorEx(self, *args) -> int:
-        self._record("MLAPI_SetLedColorEx", *(_bstr_str(a) if isinstance(a, BSTR) else int(a) for a in args))
+        self._record("MLAPI_SetLedColorEx", *(_bstr_str(a) if isinstance(a, BSTR) else _to_int(a) for a in args))
         return MLAPI_OK
 
     def MLAPI_SetLedColorSync(self, *args) -> int:
-        self._record("MLAPI_SetLedColorSync", *(_bstr_str(a) if isinstance(a, BSTR) else int(a) for a in args))
+        self._record("MLAPI_SetLedColorSync", *(_bstr_str(a) if isinstance(a, BSTR) else _to_int(a) for a in args))
         return MLAPI_OK
 
     def MLAPI_SetLedStyle(self, type_, index, style) -> int:
         type_s = _bstr_str(type_)
-        idx = int(index)
+        idx = _to_int(index)
         style_s = _bstr_str(style)
         self._record("MLAPI_SetLedStyle", type_s, idx, style_s)
         a = self._area(type_s, idx)
@@ -288,7 +301,7 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_SetLedBright(self, type_, index, level) -> int:
-        type_s = _bstr_str(type_); idx = int(index); lvl = int(level)
+        type_s = _bstr_str(type_); idx = _to_int(index); lvl = _to_int(level)
         self._record("MLAPI_SetLedBright", type_s, idx, lvl)
         a = self._area(type_s, idx)
         if a is None:
@@ -301,7 +314,7 @@ class FakeMlapiDll:
         return MLAPI_OK
 
     def MLAPI_SetLedSpeed(self, type_, index, level) -> int:
-        type_s = _bstr_str(type_); idx = int(index); lvl = int(level)
+        type_s = _bstr_str(type_); idx = _to_int(index); lvl = _to_int(level)
         self._record("MLAPI_SetLedSpeed", type_s, idx, lvl)
         a = self._area(type_s, idx)
         if a is None:
