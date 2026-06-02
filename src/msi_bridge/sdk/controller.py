@@ -208,3 +208,34 @@ class MysticLightController:
             )
             raise_for_status(rc, function="MLAPI_SetLedStyle")
             self._style_cache[(type_, index)] = style
+
+    async def _ensure_style(self, type_: str, index: int, required: str) -> None:
+        key = (type_, index)
+        if self._style_cache.get(key) == required:
+            return
+        rc = await self._call(
+            self._dll.MLAPI_SetLedStyle,
+            BSTR(type_), c_uint32(index), BSTR(required),
+        )
+        raise_for_status(rc, function="MLAPI_SetLedStyle")
+        self._style_cache[key] = required
+
+    async def set_color(self, type_: str, index: int, r: int, g: int, b: int) -> None:
+        async with self._lock:
+            area = self._area_index.get((type_, index))
+            if area is None:
+                raise MLAPIStatusError(
+                    -102, function="MLAPI_SetLedColor",
+                    message=f"Unknown area ({type_}, {index})",
+                )
+            if area.static_style is None:
+                raise MLAPIStatusError(
+                    -103, function="MLAPI_SetLedColor",
+                    message="no static style available for this area",
+                )
+            await self._ensure_style(type_, index, area.static_style)
+            rc = await self._call(
+                self._dll.MLAPI_SetLedColor,
+                BSTR(type_), c_uint32(index), c_uint32(r), c_uint32(g), c_uint32(b),
+            )
+            raise_for_status(rc, function="MLAPI_SetLedColor")
