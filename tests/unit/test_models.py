@@ -1,0 +1,85 @@
+import pytest
+from pydantic import ValidationError
+
+from msi_bridge.models import (
+    AreaRef,
+    DevicesResponse,
+    ErrorResponse,
+    HealthResponse,
+    LedAreaInfo,
+    LedAreaState,
+    RGB,
+    SetBrightnessRequest,
+    SetColorRequest,
+    SetSpeedRequest,
+    SetStyleRequest,
+)
+
+
+def test_rgb_range():
+    RGB(r=0, g=128, b=255)
+    with pytest.raises(ValidationError):
+        RGB(r=-1, g=0, b=0)
+    with pytest.raises(ValidationError):
+        RGB(r=256, g=0, b=0)
+
+
+def test_area_ref_requires_nonempty_type():
+    with pytest.raises(ValidationError):
+        AreaRef(type="", index=0)
+    with pytest.raises(ValidationError):
+        AreaRef(type="MSI_MB", index=-1)
+
+
+def test_set_color_request_merges_rgb_and_area():
+    req = SetColorRequest(type="MSI_MB", index=0, r=10, g=20, b=30)
+    assert req.type == "MSI_MB" and req.r == 10
+
+
+def test_set_brightness_speed_min_zero():
+    SetBrightnessRequest(type="X", index=0, level=0)
+    SetSpeedRequest(type="X", index=0, speed=0)
+    with pytest.raises(ValidationError):
+        SetBrightnessRequest(type="X", index=0, level=-1)
+
+
+def test_set_style_requires_nonempty():
+    with pytest.raises(ValidationError):
+        SetStyleRequest(type="X", index=0, style="")
+
+
+def test_led_area_info_optional_static_styles():
+    info = LedAreaInfo(
+        type="X", index=0, display_name="A", device_name="A",
+        supported_styles=["No animation"], led_names=["X1"],
+        max_bright=10, max_speed=5,
+        static_style="No animation", per_led_style=None,
+    )
+    assert info.per_led_style is None
+
+
+def test_led_area_state_optional_brightness_speed():
+    s = LedAreaState(
+        type="X", index=0,
+        color=RGB(r=0, g=0, b=0), style="No animation",
+        brightness=None, speed=None,
+    )
+    assert s.brightness is None
+
+
+def test_health_response_serialises():
+    h = HealthResponse(status="ok", sdk_initialized=True, areas=3, error=None)
+    assert h.model_dump()["status"] == "ok"
+
+
+def test_devices_response():
+    DevicesResponse(initialized=True, init_error=None, areas=[])
+
+
+def test_error_response():
+    ErrorResponse(
+        code="MLAPI_DEVICE_NOT_FOUND",
+        mlapi_code=-102,
+        message="not found",
+        function="MLAPI_SetLedColor",
+    )
