@@ -23,6 +23,7 @@ from msi_bridge.errors import (
     SdkNotInitializedError,
     raise_for_status,
 )
+from msi_bridge.models import LedAreaState, RGB
 from msi_bridge.sdk.bindings import apply_bindings
 from msi_bridge.sdk.safearray import (
     bstr_safearray_to_list,
@@ -285,3 +286,82 @@ class MysticLightController:
                 BSTR(type_), c_uint32(index), c_uint32(r), c_uint32(g), c_uint32(b),
             )
             raise_for_status(rc, function="MLAPI_SetLedColor")
+
+    async def set_brightness(self, type_: str, index: int, level: int) -> None:
+        async with self._lock:
+            area = self._area_index.get((type_, index))
+            if area is None:
+                raise MLAPIStatusError(-102, function="MLAPI_SetLedBright",
+                                        message=f"Unknown area ({type_}, {index})")
+            if area.max_bright == 0:
+                raise MLAPIStatusError(-103, function="MLAPI_SetLedBright",
+                                        message="brightness not supported")
+            rc = await self._call(
+                self._dll.MLAPI_SetLedBright,
+                BSTR(type_), c_uint32(index), c_uint32(level),
+            )
+            raise_for_status(rc, function="MLAPI_SetLedBright")
+
+    async def set_speed(self, type_: str, index: int, level: int) -> None:
+        async with self._lock:
+            area = self._area_index.get((type_, index))
+            if area is None:
+                raise MLAPIStatusError(-102, function="MLAPI_SetLedSpeed",
+                                        message=f"Unknown area ({type_}, {index})")
+            if area.max_speed == 0:
+                raise MLAPIStatusError(-103, function="MLAPI_SetLedSpeed",
+                                        message="speed not supported")
+            rc = await self._call(
+                self._dll.MLAPI_SetLedSpeed,
+                BSTR(type_), c_uint32(index), c_uint32(level),
+            )
+            raise_for_status(rc, function="MLAPI_SetLedSpeed")
+
+    async def get_state(self, type_: str, index: int) -> LedAreaState:
+        async with self._lock:
+            area = self._area_index.get((type_, index))
+            if area is None:
+                raise MLAPIStatusError(-102, function="get_state",
+                                        message=f"Unknown area ({type_}, {index})")
+            # Color
+            r = c_uint32(); g = c_uint32(); b = c_uint32()
+            rc = await self._call(
+                self._dll.MLAPI_GetLedColor,
+                BSTR(type_), c_uint32(index),
+                pointer(r), pointer(g), pointer(b),
+            )
+            raise_for_status(rc, function="MLAPI_GetLedColor")
+            # Style
+            style_bs = BSTR()
+            rc = await self._call(
+                self._dll.MLAPI_GetLedStyle,
+                BSTR(type_), c_uint32(index), pointer(style_bs),
+            )
+            raise_for_status(rc, function="MLAPI_GetLedStyle")
+            # Brightness (None if unsupported)
+            bright: int | None = None
+            if area.max_bright > 0:
+                bv = c_uint32()
+                rc = await self._call(
+                    self._dll.MLAPI_GetLedBright,
+                    BSTR(type_), c_uint32(index), pointer(bv),
+                )
+                if rc == MLAPI_OK:
+                    bright = int(bv.value)
+            # Speed (None if unsupported)
+            speed: int | None = None
+            if area.max_speed > 0:
+                sv = c_uint32()
+                rc = await self._call(
+                    self._dll.MLAPI_GetLedSpeed,
+                    BSTR(type_), c_uint32(index), pointer(sv),
+                )
+                if rc == MLAPI_OK:
+                    speed = int(sv.value)
+            return LedAreaState(
+                type=type_, index=index,
+                color=RGB(r=int(r.value), g=int(g.value), b=int(b.value)),
+                style=style_bs.value or "",
+                brightness=bright,
+                speed=speed,
+            )
