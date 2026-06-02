@@ -113,15 +113,50 @@ async def _exec_command(session: WsSession, cmd: dict[str, Any]) -> None:
         })
 
 
+async def _exec_frame(session: WsSession, cmd: dict[str, Any]) -> None:
+    req_id = cmd.get("req_id")
+    area = cmd.get("area") or {}
+    type_ = area.get("type")
+    idx = area.get("index")
+    leds = cmd.get("leds") or []
+    try:
+        if not isinstance(leds, list) or not all(
+            isinstance(t, list) and len(t) == 3
+            and all(isinstance(v, int) and 0 <= v <= 255 for v in t)
+            for t in leds
+        ):
+            raise ValueError("leds must be list of [r,g,b] with 0..255 ints")
+        colors = [tuple(t) for t in leds]
+        await session.ctrl.set_per_led_frame(type_, idx, colors)
+        await session.socket.send_json({"type": "ack", "req_id": req_id})
+    except MLAPIStatusError as me:
+        await session.socket.send_json({
+            "type": "error", "req_id": req_id,
+            "code": me.name, "mlapi_code": me.code,
+            "message": me.message, "function": me.function,
+        })
+    except Exception as e:
+        await session.socket.send_json({
+            "type": "error", "req_id": req_id,
+            "code": "VALIDATION_ERROR", "mlapi_code": 0,
+            "message": str(e), "function": "WS:frame",
+        })
+
+
 async def _worker_loop(session: WsSession) -> None:
     while session.alive:
         await session.notify.wait()
         session.notify.clear()
-        # Drain command queue (FIFO)
+        # 1) Drain FIFO commands
         while not session.cmd_queue.empty():
             cmd = session.cmd_queue.get_nowait()
             await _exec_command(session, cmd)
-        # (Frame handling added in Task 23)
+        # 2) Drain per-area pending frames (latest-wins)
+        for key in list(session.pending_frame.keys()):
+            cmd = session.pending_frame.pop(key, None)
+            if cmd is None:
+                continue
+            await _exec_frame(session, cmd)
 
 
 async def _reader_loop(session: WsSession) -> None:
@@ -129,13 +164,18 @@ async def _reader_loop(session: WsSession) -> None:
         msg = await session.socket.receive_json()
         ctype = msg.get("type")
         if ctype == "frame":
-            # Filled in Task 23 — for now just queue as a non-frame command
-            await session.socket.send_json({
-                "type": "error", "req_id": msg.get("req_id"),
-                "code": "NOT_IMPLEMENTED", "mlapi_code": 0,
-                "message": "frame handling not enabled",
-                "function": "WS:frame",
-            })
+            area = msg.get("area") or {}
+            type_ = area.get("type"); idx = area.get("index")
+            if not isinstance(type_, str) or not isinstance(idx, int):
+                await session.socket.send_json({
+                    "type": "error", "req_id": msg.get("req_id"),
+                    "code": "VALIDATION_ERROR", "mlapi_code": 0,
+                    "message": "frame.area must have type:str and index:int",
+                    "function": "WS:frame",
+                })
+                continue
+            session.pending_frame[(type_, idx)] = msg
+            session.notify.set()
             continue
         await session.cmd_queue.put(msg)
         session.notify.set()
