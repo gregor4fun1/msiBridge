@@ -62,6 +62,7 @@ class MysticLightController:
         self._style_cache: dict[tuple[str, int], str] = {}
         self._callback_ref: Any = None
         self._init_error: str | None = None
+        self.control_events: asyncio.Queue[dict] = asyncio.Queue()
 
     # ------------------------------------------------------------------ properties
 
@@ -80,12 +81,16 @@ class MysticLightController:
     def get_area(self, type_: str, index: int) -> LedArea | None:
         return self._area_index.get((type_, index))
 
+    def invalidate_style_cache(self) -> None:
+        self._style_cache.clear()
+
     # ------------------------------------------------------------------ lifecycle
 
     async def initialize(self) -> None:
         try:
             await self._load_dll()
             await self._call(self._dll.MLAPI_Initialize)
+            self._install_notify_callback()
             await self._build_inventory()
             logger.info("SDK initialised: %d areas", len(self._areas))
         except Exception as e:
@@ -125,6 +130,27 @@ class MysticLightController:
         """Run a single SDK function on the worker thread, return its int rc."""
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._executor, fn, *args)
+
+    def _install_notify_callback(self) -> None:
+        from msi_bridge.sdk.bindings import CALLBACK_TYPE
+        from datetime import datetime, timezone
+
+        loop = asyncio.get_running_loop()
+        queue = self.control_events
+
+        def _cb() -> None:
+            try:
+                loop.call_soon_threadsafe(
+                    queue.put_nowait,
+                    {"type": "control_lost",
+                     "ts": datetime.now(timezone.utc).isoformat()},
+                )
+            except RuntimeError:
+                # Loop is closed during shutdown
+                pass
+
+        self._callback_ref = CALLBACK_TYPE(_cb)
+        self._dll.MLAPI_MysticLightControlNotify(self._callback_ref)
 
     async def _build_inventory(self) -> None:
         # 1) Enumerate devices
