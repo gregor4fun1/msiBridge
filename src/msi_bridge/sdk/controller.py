@@ -220,6 +220,52 @@ class MysticLightController:
         raise_for_status(rc, function="MLAPI_SetLedStyle")
         self._style_cache[key] = required
 
+    async def set_per_led_frame(
+        self,
+        type_: str,
+        index: int,
+        colors: list[tuple[int, int, int]],
+    ) -> None:
+        async with self._lock:
+            area = self._area_index.get((type_, index))
+            if area is None:
+                raise MLAPIStatusError(
+                    -102, function="MLAPI_SetLedColorsSync",
+                    message=f"Unknown area ({type_}, {index})",
+                )
+            if area.per_led_style is None:
+                raise MLAPIStatusError(
+                    -103, function="MLAPI_SetLedColorsSync",
+                    message="per-LED control not supported for this area",
+                )
+            if len(colors) != len(area.led_names):
+                raise MLAPIStatusError(
+                    -101, function="MLAPI_SetLedColorsSync",
+                    message=f"expected {len(area.led_names)} LEDs, got {len(colors)}",
+                )
+            await self._ensure_style(type_, index, area.per_led_style)
+
+            led_names_sa = list_to_bstr_safearray(area.led_names)
+            n = len(colors)
+            r_arr = (c_uint32 * n)(*[c[0] for c in colors])
+            g_arr = (c_uint32 * n)(*[c[1] for c in colors])
+            b_arr = (c_uint32 * n)(*[c[2] for c in colors])
+
+            try:
+                # SetLedColorsSync takes SAFEARRAY** — pass a pointer to the
+                # c_void_p holding the SAFEARRAY pointer. The DLL only reads,
+                # so pointer vs byref both work; using pointer for consistency.
+                sa_ptr = c_void_p(led_names_sa.value)
+                rc = await self._call(
+                    self._dll.MLAPI_SetLedColorsSync,
+                    BSTR(type_),
+                    pointer(sa_ptr),
+                    r_arr, g_arr, b_arr,
+                )
+                raise_for_status(rc, function="MLAPI_SetLedColorsSync")
+            finally:
+                destroy_safearray(led_names_sa)
+
     async def set_color(self, type_: str, index: int, r: int, g: int, b: int) -> None:
         async with self._lock:
             area = self._area_index.get((type_, index))
