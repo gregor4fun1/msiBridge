@@ -22,6 +22,7 @@ from typing import Any
 import hid  # type: ignore[import-untyped]
 
 from msi_bridge.sdk.native_hid_protocol import (
+    ALL_AREA_OFFSETS,
     BRIGHTNESS_MAX,
     COLOR_SELECTION_USER,
     PID,
@@ -33,6 +34,26 @@ from msi_bridge.sdk.native_hid_protocol import (
     patch_style,
     set_save_flag,
 )
+
+
+def _initial_buffer() -> bytearray:
+    """All 18 LED areas Disabled + colour black + sync bits cleared.
+
+    The SDK default has every RGB-capable header at static red and OnboardLED
+    at RainbowWave. If we used that as the bridge's starting state, the very
+    first per-area write would also "light up" every other area's default,
+    which surprises the user (e.g. setting only "PCH" would also flash all
+    JRGB/JPIPE/JRAINBOW headers red because they share the same feature
+    report). Starting from all-Disable means the bridge only ever lights
+    what the user explicitly turned on.
+    """
+    buf = feature_data_default()
+    for off in ALL_AREA_OFFSETS:
+        patch_style(buf, off, mode=0, speed=0, brightness=0,
+                    color_selection=COLOR_SELECTION_USER)
+        patch_color(buf, off, 0, 0, 0, 0, 0, 0)
+    patch_clear_sync_bits(buf)
+    return buf
 
 __all__ = [
     "ALL_AREAS",
@@ -137,6 +158,7 @@ class NativeHidBackend:
         self._configured_pid = board_pid
         self._detected_pid: int | None = None
         self._dev: Any = None  # hid.Device once initialized
+        self._buffer: bytearray | None = None  # persistent 185-byte state
 
     @property
     def initialized(self) -> bool:
@@ -160,6 +182,7 @@ class NativeHidBackend:
         self._detected_pid = (
             self._configured_pid or _baseboard_pid() or PID
         )
+        self._buffer = _initial_buffer()
         logger.info(
             "NativeHidBackend initialised: VID=0x%04X PID=0x%04X board=0x%04X",
             VID, PID, self._detected_pid,
@@ -173,6 +196,7 @@ class NativeHidBackend:
         finally:
             self._dev = None
             self._detected_pid = None
+            self._buffer = None
 
     def _require(self) -> None:
         if self._dev is None:
@@ -188,32 +212,33 @@ class NativeHidBackend:
         speed: int = 1,
         color_selection: int = COLOR_SELECTION_USER,
     ) -> None:
-        """Build one 185-byte buffer that patches the given area(s) with
-        the requested style + colour, then send via SetFeature.
+        """Patch the given area(s) of the persistent buffer with the requested
+        style + colour, then flush the full 185 bytes via SetFeature.
 
-        ``area`` is one or more Enum_LEDArea offsets (the values that appear
-        as keys-by-name in ``AREA_OFFSETS``). All offsets get the same
-        (mode, colour, brightness, speed, color_selection). Sync bits are
-        cleared so the writes are not echoed from OnboardLED.
+        ``area`` is one or more Enum_LEDArea offsets. The buffer is held as
+        backend state so that consecutive calls accumulate: setting "PCH"
+        then "Audio Line" leaves both visible (the firmware applies the
+        entire frame on every write, so any byte we don't carry forward
+        would revert to whatever we send for it).
         """
         self._require()
+        assert self._buffer is not None  # _require guarantees this
         offsets = [area] if isinstance(area, int) else list(area)
 
-        buf = feature_data_default()
         rr, gg, bb = int(r) & 0xFF, int(g) & 0xFF, int(b) & 0xFF
         for off in offsets:
             patch_style(
-                buf, off,
+                self._buffer, off,
                 mode=int(mode) & 0xFF,
                 speed=int(speed) & 0xFF,
                 brightness=int(brightness) & 0xFF,
                 color_selection=int(color_selection) & 0xFF,
             )
-            patch_color(buf, off, rr, gg, bb, rr, gg, bb)
-        patch_clear_sync_bits(buf)
-        set_save_flag(buf, False)
+            patch_color(self._buffer, off, rr, gg, bb, rr, gg, bb)
+        patch_clear_sync_bits(self._buffer)
+        set_save_flag(self._buffer, False)
 
-        n = self._dev.send_feature_report(bytes(buf))
+        n = self._dev.send_feature_report(bytes(self._buffer))
         if n != 185:
             raise RuntimeError(
                 f"send_feature_report wrote {n} bytes, expected 185"

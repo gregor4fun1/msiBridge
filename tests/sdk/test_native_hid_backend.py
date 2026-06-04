@@ -7,8 +7,8 @@ import pytest
 
 from msi_bridge.sdk import native_hid_backend as nhb
 from msi_bridge.sdk.native_hid_protocol import (
+    ALL_AREA_OFFSETS,
     AREA_OFFSETS,
-    FEATURE_DATA_DEFAULT,
     LIGHTING_MODES,
 )
 
@@ -98,7 +98,6 @@ def test_set_area_single_offset_writes_one_feature_report(fake_hid):
     assert sent[47:50] == bytes([0, 255, 0])         # Color2 green
     assert sent[50] & 0x80                            # ColorSel UserDefined
     # Sync bits cleared:
-    assert sent[78] == 0x28                          # CombineJRGB OFF, br10 sp0
     assert sent[82] == 0x80
     assert sent[83] == 0x00
     assert sent[184] == 0                            # Save=false
@@ -118,8 +117,52 @@ def test_set_area_list_of_offsets_writes_all_in_one_frame(fake_hid):
     assert sent[0x5E] == 1 and sent[0x5F] == 255
     assert sent[0x68] == 1 and sent[0x69] == 255
     assert sent[0x72] == 1 and sent[0x73] == 255
-    # JARGB_V2_2 (0x2A) untouched (default mode=1, default RGB)
-    assert sent[42] == FEATURE_DATA_DEFAULT[42]
+    # Untouched areas stay at the initial-buffer state (Disabled, mode=0).
+    assert sent[0x2A] == 0    # JARGB_V2_2 mode = Disable
+    assert sent[0x01] == 0    # JRGB1 mode = Disable
+
+
+def test_initial_buffer_has_all_areas_disabled(fake_hid):
+    """After initialize(), an untouched area write must show every OTHER
+    area at mode=Disable, NOT at SDK-default colours. Otherwise the bridge
+    would unexpectedly turn on every header on the first write."""
+    b = nhb.NativeHidBackend(board_pid=0x7D93)
+    b.initialize()
+    fake_hid.feature_writes.clear()
+    # One write to the smallest possible area to flush the buffer
+    b.set_area(0x01, mode=1, r=0, g=0, b=255, brightness=10, speed=1, color_selection=1)
+    sent = fake_hid.feature_writes[0]
+    # Every other area must be mode=0 (Disable), not the SDK default mode 1
+    for off in ALL_AREA_OFFSETS:
+        if off == 0x01:
+            continue
+        assert sent[off] == 0, (
+            f"area 0x{off:02X} mode is 0x{sent[off]:02X}, expected 0 (Disable)"
+        )
+
+
+def test_consecutive_set_area_calls_accumulate_state(fake_hid):
+    """Setting PCH then JARGB_V2_2 must leave both visible in the SECOND
+    write -- not reset PCH to its initial state. This is the bug fix for
+    the issue where every set_area call clobbered the others."""
+    b = nhb.NativeHidBackend(board_pid=0x7D93)
+    b.initialize()
+    fake_hid.feature_writes.clear()
+    # First: PCH red
+    b.set_area([0x54, 0x5E, 0x68, 0x72],
+               mode=1, r=255, g=0, b=0, brightness=10, speed=1, color_selection=1)
+    # Second: JARGB_V2_2 green
+    b.set_area(0x2A, mode=1, r=0, g=255, b=0, brightness=10, speed=1, color_selection=1)
+    assert len(fake_hid.feature_writes) == 2
+    second = fake_hid.feature_writes[1]
+    # PCH still red:
+    assert second[0x54] == 1 and second[0x55] == 255 and second[0x56] == 0 and second[0x57] == 0
+    assert second[0x5E] == 1 and second[0x5F] == 255
+    assert second[0x68] == 1 and second[0x69] == 255
+    assert second[0x72] == 1 and second[0x73] == 255
+    # JARGB_V2_2 now green:
+    assert second[0x2A] == 1
+    assert second[0x2B:0x2E] == bytes([0, 255, 0])
 
 
 def test_set_global_switch_writes_64_byte_output_report(fake_hid):
