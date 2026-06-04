@@ -34,9 +34,77 @@ from msi_bridge.sdk.native_hid_protocol import (
     set_save_flag,
 )
 
-__all__ = ["NativeHidBackend", "BRIGHTNESS_MAX", "COLOR_SELECTION_USER", "PID", "SPEED_MAX", "VID"]
+__all__ = [
+    "ALL_AREAS",
+    "BOARD_AREAS",
+    "BRIGHTNESS_MAX",
+    "COLOR_SELECTION_USER",
+    "NativeHidBackend",
+    "PID",
+    "SPEED_MAX",
+    "VID",
+    "areas_for_board",
+]
 
 logger = logging.getLogger("msi_bridge.native_hid")
+
+
+# -----------------------------------------------------------------
+# Per-board LED-area maps.
+#
+# A UI-level area like "PCH" maps to one or more hardware-offset bytes in
+# the 185-byte feature report. ``ALL_AREAS`` is the fallback list of every
+# unique LED-area byte observed in MSI's own Enum_LEDArea -- used for boards
+# we haven't verified yet so the bridge can still expose something probeable.
+# ``BOARD_AREAS`` is the per-PID curated grouping (one UI tile maps to a
+# byte-group that gets written together in one feature-report frame).
+#
+# Source-of-truth for ``BOARD_AREAS`` entries: MSI Center's own
+# ``Mystic Light Online Data.dat``, decrypted (AES-CBC, key derived from
+# "DD8127F"). See tools/decrypt_msi_data.py.
+# -----------------------------------------------------------------
+
+ALL_AREAS: list[tuple[int, str]] = [
+    (0x01, "JRGB1"),
+    (0x0B, "JPIPE1"),
+    (0x15, "JPIPE2"),
+    (0x1F, "JRAINBOW1"),
+    (0x2A, "JRAINBOW2"),
+    (0x35, "JCORSAIR"),
+    (0x40, "JCORSAIR_OuterLL120"),
+    (0x4A, "OnboardLED"),
+    (0x54, "JPIPE3"),         # also OnBoardLED1
+    (0x5E, "OnBoardLED2"),
+    (0x68, "OnBoardLED3"),
+    (0x72, "OnBoardLED4"),
+    (0x7C, "JAF1"),           # also OnBoardLED5
+    (0x86, "OnBoardLED6"),
+    (0x90, "OnBoardLED7"),
+    (0x9A, "OnBoardLED8"),
+    (0xA4, "OnBoardLED9"),
+    (0xAE, "JRGB2"),          # also OnBoardLED10
+]
+
+BOARD_AREAS: dict[int, list[tuple[list[int], str]]] = {
+    0x7D93: [  # MS-7D93 = Z790 GAMING PRO WIFI (verified against MSI's .dat)
+        ([0x54, 0x5E, 0x68, 0x72], "PCH"),
+        ([0x0B, 0x15, 0x35, 0xAE], "Audio Line"),
+        ([0x01],                   "JRGB1"),
+        ([0x1F],                   "JARGB_V2_1"),   # internal name JRAINBOW1
+        ([0x2A],                   "JARGB_V2_2"),   # internal name JRAINBOW2
+    ],
+}
+
+
+def areas_for_board(pid: int) -> list[tuple[list[int], str]]:
+    """Return ``[(byte_group, friendly_name), ...]`` for the given board PID.
+
+    Falls back to a one-byte-per-area list for unsupported boards so the
+    bridge still exposes something (user can probe interactively).
+    """
+    if pid in BOARD_AREAS:
+        return BOARD_AREAS[pid]
+    return [([b], name) for b, name in ALL_AREAS]
 
 
 def _baseboard_pid() -> int | None:

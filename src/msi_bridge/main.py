@@ -6,9 +6,12 @@ import logging
 from contextlib import asynccontextmanager
 from typing import Callable
 
+import pathlib
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from msi_bridge.config import settings
 from msi_bridge.errors import MLAPIStatusError, mlapi_status_to_http
@@ -20,12 +23,15 @@ logging.basicConfig(
     level=settings.log_level,
     format="%(asctime)s %(levelname)s [%(threadName)s] %(name)s: %(message)s",
 )
+# Silence very noisy stdlib loggers at DEBUG so msi_bridge logs stay readable.
+logging.getLogger("asyncio").setLevel(logging.INFO)
+logging.getLogger("multipart").setLevel(logging.INFO)
 
 
 def create_app(controller_factory: Callable[[], MysticLightController] | None = None) -> FastAPI:
     if controller_factory is None:
         def controller_factory():
-            return MysticLightController(dll_path=settings.dll_path)
+            return MysticLightController()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -84,6 +90,20 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             error=ctrl.init_error,
         )
 
+    @app.post("/recover")
+    async def recover(request: Request):
+        """Re-bind to the hardware (release current handle and re-init).
+
+        Useful after MSI Center was opened/closed and now holds/released the
+        device handle. No admin required with the .NET backend.
+        """
+        ctrl: MysticLightController = request.app.state.controller
+        ok = await ctrl.recover()
+        return JSONResponse(
+            status_code=200 if ok else 503,
+            content={"recovered": ok, "attempts": ctrl._recovery_attempts},
+        )
+
     from msi_bridge.api.devices import router as devices_router
     from msi_bridge.api.led import router as led_router
     from msi_bridge.api.ws import router as ws_router
@@ -91,6 +111,10 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
     app.include_router(devices_router)
     app.include_router(led_router, prefix="/led")
     app.include_router(ws_router)
+
+    _web_dir = pathlib.Path(__file__).parent.parent.parent / "web"
+    if _web_dir.is_dir():
+        app.mount("/", StaticFiles(directory=_web_dir, html=True), name="static")
 
     return app
 

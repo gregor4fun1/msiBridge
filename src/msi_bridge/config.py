@@ -1,7 +1,6 @@
-from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,16 +12,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    dll_path: Path = Field(default=Path("./sdk/MysticLight_SDK_x64.dll"))
     host: str = "127.0.0.1"
     port: int = 8765
     cors_origins: list[str] | None = None
-    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-
-    @field_validator("dll_path", mode="after")
-    @classmethod
-    def _resolve_dll_path(cls, v: Path) -> Path:
-        return v.resolve()
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
