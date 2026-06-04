@@ -1,36 +1,47 @@
+"""Tests for control_lost broadcast via the controller.control_events queue.
+
+The native-HID backend has no SDK callback mechanism, but the controller
+exposes a ``control_events`` asyncio.Queue that the WsBroadcaster drains.
+Tests inject events by calling ``queue.put_nowait`` from the sync test thread;
+this is safe on CPython because asyncio.Queue.put_nowait only sets an internal
+Event after appending to a deque, both of which are GIL-protected.
+"""
 import time
 
 
-def test_control_lost_event_broadcast_to_ws(client, fake_dll, app_with_fake):
+def test_control_lost_event_broadcast_to_ws(client, app_with_fake):
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()  # hello
 
-        # Fire the SDK control-notify callback from outside the asyncio loop
-        fake_dll.fire_control_notify()
+        # Inject a control_lost event directly into the controller queue.
+        ctrl = app_with_fake.state.controller
+        ctrl.control_events.put_nowait({"type": "control_lost", "ts": "2026-01-01T00:00:00Z"})
 
-        # The broadcaster forwards it to the WS — receive_json blocks until then.
-        # TestClient runs the asyncio loop in a worker thread; we may need a
-        # small delay tolerance via ws.receive_json() blocking.
         msg = ws.receive_json()
         assert msg["type"] == "control_lost"
         assert "ts" in msg
 
 
-def test_control_lost_clears_style_cache(client, fake_dll, app_with_fake):
+def test_control_lost_invalidates_style_state(client, app_with_fake):
+    """control_lost calls invalidate_style_cache which resets all area modes."""
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()
-        # Establish a known style cache entry
-        ws.send_json({"type": "color", "req_id": "1",
-                       "area": {"type": "MSI_MB", "index": 0},
-                       "r": 1, "g": 2, "b": 3})
+
+        # Set a known style first
+        ws.send_json({"type": "style", "req_id": "1",
+                      "area": {"type": "MSI_MB", "index": 0},
+                      "style": "Breathing"})
         ws.receive_json()  # ack
 
         ctrl = app_with_fake.state.controller
-        assert ctrl._style_cache.get(("MSI_MB", 0)) == "No animation"
+        # After setting Breathing, mode should be "Breathing"
+        assert ctrl._state[("MSI_MB", 0)].mode == "Breathing"
 
-        fake_dll.fire_control_notify()
-        ws.receive_json()  # control_lost
+        # Fire a control_lost event
+        ctrl.control_events.put_nowait({"type": "control_lost", "ts": "2026-01-01T00:00:00Z"})
+        ws.receive_json()  # control_lost broadcast
 
-        # Allow broadcaster handler to clear cache
+        # Allow broadcaster handler to call invalidate_style_cache
         time.sleep(0.1)
-        assert ctrl._style_cache == {}
+        # invalidate_style_cache resets all modes to "NoAnimation"
+        assert ctrl._state[("MSI_MB", 0)].mode == "NoAnimation"

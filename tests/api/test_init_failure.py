@@ -1,25 +1,26 @@
 """Tests for the 'init failed' degraded state: all /led/* must return 503."""
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from msi_bridge.main import create_app
+from msi_bridge.sdk import controller as ctrl_module
 from msi_bridge.sdk.controller import MysticLightController
-from tests.fakes.mlapi_dll import AreaSpec, FakeMlapiDll
+from tests.sdk.fakes import FakeBackend
 
 
-def _broken_dll():
-    """A FakeMlapiDll that fails MLAPI_Initialize."""
-    dll = FakeMlapiDll([AreaSpec(type="MSI_MB", led_count=0, areas=[])])
-    dll.force_error("MLAPI_Initialize", -3)  # MLAPI_NO_IMPLEMENTED
-    return dll
+def _broken_backend():
+    """A FakeBackend whose initialize() raises RuntimeError."""
+    backend = FakeBackend(board_pid=0x7D93)
+    backend.force_error("initialize", RuntimeError("hardware not found"))
+    return backend
 
 
 @pytest.fixture
-def degraded_client():
-    dll = _broken_dll()
-    app = create_app(controller_factory=lambda: MysticLightController(
-        dll_path=None, dll_override=dll,
-    ))
+def degraded_client(monkeypatch):
+    broken = _broken_backend()
+    monkeypatch.setattr(ctrl_module, "NativeHidBackend",
+                        lambda board_pid=None: broken)
+    app = create_app(controller_factory=lambda: MysticLightController(board_pid=0x7D93))
     with TestClient(app) as c:
         yield c
 
@@ -53,7 +54,7 @@ def test_post_color_returns_503(degraded_client):
 
 def test_post_style_returns_503(degraded_client):
     r = degraded_client.post("/led/style", json={
-        "type": "MSI_MB", "index": 0, "style": "Static",
+        "type": "MSI_MB", "index": 0, "style": "NoAnimation",
     })
     assert r.status_code == 503
 

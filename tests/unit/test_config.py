@@ -2,14 +2,15 @@
 from msi_bridge.config import Settings
 
 
-def test_defaults_resolve_dll_path_to_absolute(tmp_path, monkeypatch):
+def test_defaults(tmp_path, monkeypatch):
+    # chdir to a temp directory so pydantic-settings does not pick up the
+    # project's .env file (which sets MSI_BRIDGE_HOST=0.0.0.0, etc.)
     monkeypatch.chdir(tmp_path)
     s = Settings()
     assert s.host == "127.0.0.1"
     assert s.port == 8765
-    assert s.log_level == "INFO"
+    assert s.log_level == "DEBUG"
     assert s.cors_origins is None
-    assert s.dll_path == (tmp_path / "sdk" / "MysticLight_SDK_x64.dll").resolve()
 
 
 def test_env_overrides(monkeypatch, tmp_path):

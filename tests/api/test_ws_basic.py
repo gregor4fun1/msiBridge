@@ -2,7 +2,7 @@ def test_ws_hello_includes_areas(client):
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
         assert msg["type"] == "hello"
-        assert len(msg["areas"]) == 2
+        assert len(msg["areas"]) == 5  # MS-7D93 has 5 UI areas
         assert msg["areas"][0]["type"] == "MSI_MB"
 
 
@@ -14,7 +14,7 @@ def test_ws_ping_pong(client):
         assert pong["type"] == "pong" and pong["req_id"] == "abc"
 
 
-def test_ws_color_command_acks(client, fake_dll):
+def test_ws_color_command_acks(client, fake_backend):
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()  # hello
         ws.send_json({
@@ -24,10 +24,13 @@ def test_ws_color_command_acks(client, fake_dll):
         })
         ack = ws.receive_json()
         assert ack["type"] == "ack" and ack["req_id"] == "x"
-        assert fake_dll.current_color[("MSI_MB", 0)] == (1, 2, 3)
+        set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
+        assert len(set_area_calls) >= 1
+        _, _area, _mode, r, g, b, *_ = set_area_calls[-1]
+        assert (r, g, b) == (1, 2, 3)
 
 
-def test_ws_style_command_acks(client, fake_dll):
+def test_ws_style_command_acks(client, fake_backend):
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()
         ws.send_json({
@@ -37,7 +40,11 @@ def test_ws_style_command_acks(client, fake_dll):
         })
         ack = ws.receive_json()
         assert ack["type"] == "ack" and ack["req_id"] == "y"
-        assert fake_dll.current_style[("MSI_MB", 0)] == "Breathing"
+        set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
+        assert len(set_area_calls) >= 1
+        _, _area, mode, *_ = set_area_calls[-1]
+        # LIGHTING_MODES["Breathing"] == 2
+        assert mode == 2
 
 
 def test_ws_unknown_area_sends_error(client):
