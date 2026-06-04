@@ -49,6 +49,7 @@
 <script>
 const $ = s => document.querySelector(s);
 const log = (msg) => {
+  console.log('[bridge]', msg);
   const el = $('#log');
   const ts = new Date().toLocaleTimeString();
   el.textContent += `[${ts}] ${msg}\n`;
@@ -147,39 +148,43 @@ function renderAreas(areas) {
       el.querySelector('[data-c="speed-out"]').textContent = spdEl.value;
     });
 
-    // Apply handlers
-    el.addEventListener('click', async (ev) => {
-      const act = ev.target.dataset.act;
-      if (!act) return;
-      try {
-        if (act === 'color') {
-          await http('POST', '/led/color', {
-            type: a.type, index: a.index,
-            r: +el.querySelector('[data-c="r"]').value,
-            g: +el.querySelector('[data-c="g"]').value,
-            b: +el.querySelector('[data-c="b"]').value,
-          });
-        } else if (act === 'style') {
-          await http('POST', '/led/style', {
-            type: a.type, index: a.index,
-            style: el.querySelector('[data-c="style"]').value,
-          });
-        } else if (act === 'brightness') {
-          await http('POST', '/led/brightness', {
-            type: a.type, index: a.index,
-            level: +el.querySelector('[data-c="level"]').value,
-          });
-        } else if (act === 'speed') {
-          await http('POST', '/led/speed', {
-            type: a.type, index: a.index,
-            speed: +el.querySelector('[data-c="speed"]').value,
-          });
-        } else if (act === 'sweep') {
-          startSweep(a);
-        } else if (act === 'sweep-stop') {
-          stopSweep(a);
-        }
-      } catch (e) { log('ERR ' + e.message); }
+    // Apply handlers — direct per-button listeners (no delegation), and we
+    // disable the button while the request is in flight so the user can't
+    // queue up multiple SDK calls behind a slow firmware response.
+    el.querySelectorAll('button[data-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const act = btn.dataset.act;
+        log(`click ${a.type}[${a.index}] ${act}`);
+        if (act === 'sweep') { startSweep(a); return; }
+        if (act === 'sweep-stop') { stopSweep(a); return; }
+        btn.disabled = true;
+        try {
+          if (act === 'color') {
+            await http('POST', '/led/color', {
+              type: a.type, index: a.index,
+              r: +el.querySelector('[data-c="r"]').value,
+              g: +el.querySelector('[data-c="g"]').value,
+              b: +el.querySelector('[data-c="b"]').value,
+            });
+          } else if (act === 'style') {
+            await http('POST', '/led/style', {
+              type: a.type, index: a.index,
+              style: el.querySelector('[data-c="style"]').value,
+            });
+          } else if (act === 'brightness') {
+            await http('POST', '/led/brightness', {
+              type: a.type, index: a.index,
+              level: +el.querySelector('[data-c="level"]').value,
+            });
+          } else if (act === 'speed') {
+            await http('POST', '/led/speed', {
+              type: a.type, index: a.index,
+              speed: +el.querySelector('[data-c="speed"]').value,
+            });
+          }
+        } catch (e) { log('ERR ' + e.message); }
+        finally { btn.disabled = false; }
+      });
     });
     root.appendChild(el);
   }

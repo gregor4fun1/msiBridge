@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from msi_bridge.models import (
@@ -8,6 +10,8 @@ from msi_bridge.models import (
 )
 from msi_bridge.sdk.controller import MysticLightController
 
+logger = logging.getLogger("msi_bridge.api")
+
 router = APIRouter()
 
 
@@ -17,18 +21,24 @@ def _ctrl(request: Request) -> MysticLightController:
 
 @router.post("/color", status_code=204)
 async def post_color(req: SetColorRequest, request: Request):
+    logger.info("POST /led/color -> %s[%d] rgb=(%d,%d,%d)",
+                req.type, req.index, req.r, req.g, req.b)
     await _ctrl(request).set_color(req.type, req.index, req.r, req.g, req.b)
     return Response(status_code=204)
 
 
 @router.post("/style", status_code=204)
 async def post_style(req: SetStyleRequest, request: Request):
+    logger.info("POST /led/style -> %s[%d] style=%r",
+                req.type, req.index, req.style)
     await _ctrl(request).set_style(req.type, req.index, req.style)
     return Response(status_code=204)
 
 
 @router.post("/brightness", status_code=204)
 async def post_brightness(req: SetBrightnessRequest, request: Request):
+    logger.info("POST /led/brightness -> %s[%d] level=%d",
+                req.type, req.index, req.level)
     ctrl = _ctrl(request)
     area = ctrl.get_area(req.type, req.index)
     if area is None:
@@ -57,6 +67,8 @@ async def post_brightness(req: SetBrightnessRequest, request: Request):
 
 @router.post("/speed", status_code=204)
 async def post_speed(req: SetSpeedRequest, request: Request):
+    logger.info("POST /led/speed -> %s[%d] speed=%d",
+                req.type, req.index, req.speed)
     ctrl = _ctrl(request)
     area = ctrl.get_area(req.type, req.index)
     if area is None:
