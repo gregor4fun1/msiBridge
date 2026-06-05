@@ -1,8 +1,10 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from msi_bridge.models import (
+    ApplyRequest,
     SetBrightnessRequest,
     SetColorRequest,
     SetSpeedRequest,
@@ -17,6 +19,16 @@ router = APIRouter()
 
 def _ctrl(request: Request) -> MysticLightController:
     return request.app.state.controller
+
+
+@router.post("/apply")
+async def post_apply(req: ApplyRequest, request: Request):
+    logger.info("POST /led/apply -> %d areas", len(req.areas))
+    items = [a.model_dump() for a in req.areas]
+    failures = await _ctrl(request).apply_bulk(items)
+    if failures:
+        return JSONResponse(status_code=422, content={"failures": failures})
+    return Response(status_code=204)
 
 
 @router.post("/color", status_code=204)
