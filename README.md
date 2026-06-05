@@ -20,6 +20,12 @@ edits the registry and fires the apply trigger.
 
 - **Windows** + **MSI Center installed** (with Mystic Light). The bridge
   reads MSI Center's support DB and registry state; it cannot run without it.
+- What must be **running** is MSI Center's **background stack** — the
+  `MSI_Center_Service` / `Mystic_Light_Service` services and the
+  `LEDKeeper2.exe` daemon that actually pushes LED state to the hardware.
+  The **MSI Center window does not need to be open** (these keep running in
+  the background after you close it, which is why your RGB persists). The
+  bridge only goes `degraded` if that background stack is fully stopped.
 - The bridge must run **with administrator privileges** (HKLM writes). The
   Task Scheduler entry below sets this automatically.
 - The bridge needs no MSI runtime DLL and no 32-bit Python.
