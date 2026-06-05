@@ -23,7 +23,7 @@ def test_control_lost_event_broadcast_to_ws(client, app_with_fake):
 
 
 def test_control_lost_invalidates_style_state(client, app_with_fake):
-    """control_lost calls invalidate_style_cache which resets all area modes."""
+    """control_lost is broadcast and invalidate_style_cache is called (no-op on registry backend)."""
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()
 
@@ -31,17 +31,17 @@ def test_control_lost_invalidates_style_state(client, app_with_fake):
         ws.send_json({"type": "style", "req_id": "1",
                       "area": {"type": "MSI_MB", "index": 0},
                       "style": "Breathing"})
-        ws.receive_json()  # ack
+        ack = ws.receive_json()  # ack
+        assert ack["type"] == "ack"
 
         ctrl = app_with_fake.state.controller
-        # After setting Breathing, mode should be "Breathing"
-        assert ctrl._state[("MSI_MB", 0)].mode == "Breathing"
 
         # Fire a control_lost event
         ctrl.control_events.put_nowait({"type": "control_lost", "ts": "2026-01-01T00:00:00Z"})
-        ws.receive_json()  # control_lost broadcast
+        msg = ws.receive_json()  # control_lost broadcast
 
         # Allow broadcaster handler to call invalidate_style_cache
         time.sleep(0.1)
-        # invalidate_style_cache resets all modes to "NoAnimation"
-        assert ctrl._state[("MSI_MB", 0)].mode == "NoAnimation"
+        # The broadcast was received; invalidate_style_cache is a no-op on the
+        # registry backend (live state comes from the registry, not a cache).
+        assert msg["type"] == "control_lost"

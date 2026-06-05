@@ -16,7 +16,7 @@ def test_post_color_validates_rgb_range(client):
 
 
 def test_post_color_unknown_area_404(client):
-    r = client.post("/led/color", json={"type": "MSI_VGA", "index": 0,
+    r = client.post("/led/color", json={"type": "MSI_FAN", "index": 0,
                                          "r": 0, "g": 0, "b": 0})
     assert r.status_code == 404
     assert r.json()["code"] == "MLAPI_DEVICE_NOT_FOUND"
@@ -30,8 +30,8 @@ def test_post_style(client, fake_backend):
     assert len(set_area_calls) >= 1
     # Tuple: ("set_area", area, mode, r, g, b, brightness, speed, color_selection)
     _, _area, mode, *_ = set_area_calls[-1]
-    # LIGHTING_MODES["Breathing"] == 2
-    assert mode == 2
+    # Breathing is at index 5 in the MSI_MB style list
+    assert mode == 5
 
 
 def test_post_style_unsupported_returns_409(client):

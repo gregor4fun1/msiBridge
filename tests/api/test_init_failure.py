@@ -5,22 +5,15 @@ from fastapi.testclient import TestClient
 from msi_bridge.main import create_app
 from msi_bridge.sdk import controller as ctrl_module
 from msi_bridge.sdk.controller import MysticLightController
-from tests.sdk.fakes import FakeBackend
-
-
-def _broken_backend():
-    """A FakeBackend whose initialize() raises RuntimeError."""
-    backend = FakeBackend(board_pid=0x7D93)
-    backend.force_error("initialize", RuntimeError("hardware not found"))
-    return backend
+from tests.sdk.fake_backend import FakeBackend
 
 
 @pytest.fixture
 def degraded_client(monkeypatch):
-    broken = _broken_backend()
-    monkeypatch.setattr(ctrl_module, "NativeHidBackend",
-                        lambda board_pid=None: broken)
-    app = create_app(controller_factory=lambda: MysticLightController(board_pid=0x7D93))
+    fake = FakeBackend()
+    fake.force_degraded("hardware not found")
+    monkeypatch.setattr(ctrl_module, "RegistryBackend", lambda **kw: fake)
+    app = create_app(controller_factory=lambda: MysticLightController())
     with TestClient(app) as c:
         yield c
 

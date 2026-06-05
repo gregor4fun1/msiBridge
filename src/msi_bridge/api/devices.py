@@ -1,8 +1,6 @@
-from dataclasses import asdict
-
 from fastapi import APIRouter, Request
 
-from msi_bridge.models import DevicesResponse, LedAreaInfo, LedAreaState
+from msi_bridge.models import DevicesResponse, LedAreaState
 from msi_bridge.sdk.controller import MysticLightController
 
 router = APIRouter()
@@ -14,7 +12,7 @@ async def get_devices(request: Request) -> DevicesResponse:
     return DevicesResponse(
         initialized=ctrl.initialized,
         init_error=ctrl.init_error,
-        areas=[LedAreaInfo(**asdict(a)) for a in ctrl.areas],
+        areas=await ctrl.read_live_state(),
     )
 
 

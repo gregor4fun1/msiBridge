@@ -2,7 +2,7 @@ def test_ws_hello_includes_areas(client):
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
         assert msg["type"] == "hello"
-        assert len(msg["areas"]) == 5  # MS-7D93 has 5 UI areas
+        assert len(msg["areas"]) == 7  # fake rig has 7 areas (5 MB + 1 VGA + 1 DRAM)
         assert msg["areas"][0]["type"] == "MSI_MB"
 
 
@@ -43,8 +43,8 @@ def test_ws_style_command_acks(client, fake_backend):
         set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
         assert len(set_area_calls) >= 1
         _, _area, mode, *_ = set_area_calls[-1]
-        # LIGHTING_MODES["Breathing"] == 2
-        assert mode == 2
+        # Breathing is at index 5 in the MSI_MB style list
+        assert mode == 5
 
 
 def test_ws_unknown_area_sends_error(client):
@@ -52,7 +52,7 @@ def test_ws_unknown_area_sends_error(client):
         ws.receive_json()
         ws.send_json({
             "type": "color", "req_id": "z",
-            "area": {"type": "MSI_VGA", "index": 0},
+            "area": {"type": "MSI_FAN", "index": 0},
             "r": 0, "g": 0, "b": 0,
         })
         err = ws.receive_json()

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -11,7 +10,6 @@ from pydantic import ValidationError
 
 from msi_bridge.errors import MLAPIStatusError
 from msi_bridge.models import (
-    LedAreaInfo,
     SetBrightnessRequest,
     SetColorRequest,
     SetSpeedRequest,
@@ -191,10 +189,10 @@ async def websocket_endpoint(websocket: WebSocket):
     session = WsSession(websocket, ctrl)
     await broadcaster.add(session)
 
-    # Send hello
+    # Send hello with the live area snapshot
     await websocket.send_json({
         "type": "hello",
-        "areas": [LedAreaInfo(**asdict(a)).model_dump() for a in ctrl.areas],
+        "areas": [a.model_dump() for a in await ctrl.read_live_state()],
     })
 
     worker = asyncio.create_task(_worker_loop(session))

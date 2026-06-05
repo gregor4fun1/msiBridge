@@ -16,7 +16,7 @@ def test_post_brightness_above_max_returns_422(client):
 
 
 def test_post_brightness_unknown_area_404(client):
-    r = client.post("/led/brightness", json={"type": "MSI_VGA", "index": 0, "level": 0})
+    r = client.post("/led/brightness", json={"type": "MSI_FAN", "index": 0, "level": 0})
     assert r.status_code == 404
 
 
@@ -36,5 +36,5 @@ def test_post_speed_above_max_returns_422(client):
 
 
 def test_unknown_area_brightness_404(client):
-    r = client.post("/led/brightness", json={"type": "MSI_VGA", "index": 0, "level": 0})
+    r = client.post("/led/brightness", json={"type": "MSI_FAN", "index": 0, "level": 0})
     assert r.status_code == 404

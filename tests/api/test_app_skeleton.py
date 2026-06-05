@@ -4,7 +4,7 @@ def test_healthz_ok_when_sdk_initialised(client):
     body = r.json()
     assert body["status"] == "ok"
     assert body["sdk_initialized"] is True
-    assert body["areas"] == 5  # MS-7D93 has 5 UI areas
+    assert body["areas"] == 7  # fake rig has 7 areas (5 MB + 1 VGA + 1 DRAM)
 
 
 def test_cors_preflight_allows_localhost(client):
