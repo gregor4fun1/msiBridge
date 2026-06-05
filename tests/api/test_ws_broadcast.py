@@ -1,6 +1,6 @@
 """Tests for control_lost broadcast via the controller.control_events queue.
 
-The native-HID backend has no SDK callback mechanism, but the controller
+The registry backend has no SDK callback mechanism, but the controller
 exposes a ``control_events`` asyncio.Queue that the WsBroadcaster drains.
 Tests inject events by calling ``queue.put_nowait`` from the sync test thread;
 this is safe on CPython because asyncio.Queue.put_nowait only sets an internal
