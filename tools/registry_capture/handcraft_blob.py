@@ -42,14 +42,24 @@ def read_setting_data() -> str:
         return str(v)
 
 
-def patch_rgb(blob: str, device_class: str, name: str, r: int, g: int, b: int) -> str:
+def patch_rgb(blob: str, device_class: str, name: str, r: int, g: int, b: int,
+              mode: int | None = None) -> str:
     """Find the device entry whose first field starts with PREFIX[device_class]
-    and whose UI-name field matches, then rewrite its R/G/B fields.
+    and whose UI-name field matches, then rewrite its R/G/B fields (and
+    optionally the mode-int field).
 
     For Mainboard the name is the UI label (PCH, Audio Line, etc.) at
     field index 2. For GPU and RAM the matching field is field 2 or 3
     (display-name); we accept "*" to take the first entry of that
     device class.
+
+    ``mode``: if set, rewrites the mode-int field (field 4 for M/T,
+    field 5 for V -- GPU entries have an extra index column).
+    Field meanings observed: mode 0 = Disable/off (area stays dark even
+    if RGB is non-zero), mode 7 = static colour (mainboard areas). For
+    areas currently captured at mode=0, just patching RGB won't light
+    them up -- pass ``mode=7`` (or whatever the area's static-color
+    mode-int is for its device class).
     """
     prefix = PREFIX[device_class]
     entries = blob.split("|")
@@ -73,15 +83,25 @@ def patch_rgb(blob: str, device_class: str, name: str, r: int, g: int, b: int) -
             f"Blob entries: {[e.split(',')[0:4] for e in entries]}"
         )
     f = entries[found].split(",")
-    # RGB live at field 5/6/7 for Mainboard, 5/6/7 for RAM, 5/6/7 for GPU
-    # in the observed format. Same offsets across all three classes.
-    if len(f) < 8:
+    # GPU entries (V01) have 12 fields with an extra index column at position 1,
+    # which shifts mode/RGB by one compared to the 11-field M01/T01 shape.
+    prefix = PREFIX[device_class]
+    if prefix == "V":
+        expected_fields = 12
+        mode_idx, r_idx, g_idx, b_idx = 5, 6, 7, 8
+    else:  # M or T -- 11-field shape
+        expected_fields = 11
+        mode_idx, r_idx, g_idx, b_idx = 4, 5, 6, 7
+    if len(f) != expected_fields:
         raise RuntimeError(
-            f"Entry too short ({len(f)} fields): {entries[found]!r}"
+            f"Entry for device_class={device_class!r} has {len(f)} fields, "
+            f"expected {expected_fields}: {entries[found]!r}"
         )
-    f[5] = str(r & 0xFF)
-    f[6] = str(g & 0xFF)
-    f[7] = str(b & 0xFF)
+    if mode is not None:
+        f[mode_idx] = str(mode & 0xFF)
+    f[r_idx] = str(r & 0xFF)
+    f[g_idx] = str(g & 0xFF)
+    f[b_idx] = str(b & 0xFF)
     entries[found] = ",".join(f)
     return "|".join(entries)
 
@@ -115,9 +135,14 @@ def main() -> int:
     p.add_argument("r", type=int)
     p.add_argument("g", type=int)
     p.add_argument("b", type=int)
+    p.add_argument("--mode", type=int, default=None,
+                   help="MSI-Center UI mode int to set (e.g. 7 = static colour "
+                        "for Mainboard areas). Leave unset to preserve the blob's "
+                        "current mode -- which fails for areas currently at mode=0.")
     args = p.parse_args()
     current = read_setting_data()
-    patched = patch_rgb(current, args.device, args.name, args.r, args.g, args.b)
+    patched = patch_rgb(current, args.device, args.name,
+                        args.r, args.g, args.b, mode=args.mode)
     print(f"--- before ---\n{current}\n")
     print(f"--- after  ---\n{patched}\n")
     ok = write_and_trigger(patched)
