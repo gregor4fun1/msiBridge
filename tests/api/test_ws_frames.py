@@ -5,7 +5,6 @@ native-HID backend -- it raises MLAPI_NOT_SUPPORTED (-103). The tests below
 verify that the server handles the unsupported path gracefully and that the
 drop-latest-wins queuing logic does not crash when frames arrive rapidly.
 """
-import time
 
 
 def test_frame_returns_not_supported_error(client):
