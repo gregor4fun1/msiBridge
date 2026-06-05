@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 
-REG_PATH = r"SOFTWARE\WOW6432Node\MSI\LED"
+DEFAULT_REG_PATH = r"SOFTWARE\WOW6432Node\MSI\LED"
 REG_ROOT = winreg.HKEY_LOCAL_MACHINE
 
 
@@ -35,10 +35,11 @@ def _value_to_json(value: Any, vtype: int) -> dict:
     JSON; the diff tool prints them as hex for readability.
     """
     if vtype == winreg.REG_BINARY:
+        b = bytes(value) if value is not None else b""
         return {
             "type": "REG_BINARY",
-            "base64": base64.b64encode(bytes(value)).decode("ascii"),
-            "length": len(bytes(value)),
+            "base64": base64.b64encode(b).decode("ascii"),
+            "length": len(b),
         }
     if vtype == winreg.REG_DWORD:
         return {"type": "REG_DWORD", "value": int(value)}
@@ -91,14 +92,14 @@ def _read_key(root: int, path: str) -> dict:
     return out
 
 
-def cmd_snapshot(out_path: Path) -> int:
-    data = _read_key(REG_ROOT, REG_PATH)
+def cmd_snapshot(out_path: Path, reg_path: str) -> int:
+    data = _read_key(REG_ROOT, reg_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     summary = "absent" if not data.get("_present") else (
         f"{len(data['values'])} values, {len(data['children'])} child keys"
     )
-    print(f"wrote {out_path} ({summary})")
+    print(f"wrote {out_path}  (path=HKLM\\{reg_path}, {summary})")
     return 0
 
 
@@ -149,12 +150,14 @@ def main() -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("snapshot")
     s.add_argument("out", type=Path)
+    s.add_argument("--path", default=DEFAULT_REG_PATH,
+                   help=f"HKLM-relative registry path (default: {DEFAULT_REG_PATH})")
     d = sub.add_parser("diff")
     d.add_argument("before", type=Path)
     d.add_argument("after", type=Path)
     args = p.parse_args()
     if args.cmd == "snapshot":
-        return cmd_snapshot(args.out)
+        return cmd_snapshot(args.out, args.path)
     return cmd_diff(args.before, args.after)
 
 
