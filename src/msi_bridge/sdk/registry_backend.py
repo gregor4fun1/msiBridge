@@ -177,11 +177,16 @@ class RegistryBackend:
     def _wait_ready(self) -> bool:
         if self._env.services_ready():
             return True
-        for delay in self._backoff:
+        start = time.monotonic()
+        delays = self._backoff or (1,)
+        i = 0
+        while time.monotonic() - start < self._wait_timeout_s:
+            delay = delays[min(i, len(delays) - 1)]
             logger.info("waiting for MSI Center services (sleep %ss)", delay)
             self._sleep(delay)
             if self._env.services_ready():
                 return True
+            i += 1
         return self._env.services_ready()
 
     def _build_specs(self, entries: list[settingdata.DeviceEntry]) -> list[PerAreaSpec]:
@@ -255,7 +260,7 @@ class RegistryBackend:
         while time.monotonic() < deadline:
             if self._env.read_value("ML_UI_Apply") != "True":
                 return
-            time.sleep(0.02)
+            self._sleep(0.02)
         raise MLAPIStatusError(MLAPI_TIMEOUT, function="apply",
                                message="ML_UI_Apply not acknowledged; is MSI Center running?")
 
