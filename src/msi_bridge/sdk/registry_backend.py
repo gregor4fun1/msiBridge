@@ -115,7 +115,7 @@ class RegistryBackend:
                  dat_path: Path | None = None,
                  wait_timeout_s: float = 120.0,
                  backoff=DEFAULT_BACKOFF, sleep=time.sleep,
-                 ack_timeout_s: float = 5.0) -> None:
+                 ack_timeout_s: float = 5.0, reassert_every: int = 25) -> None:
         self._env = env or WinRegEnvironment()
         self._db = support_db
         self._dat_path = dat_path
@@ -123,6 +123,10 @@ class RegistryBackend:
         self._backoff = tuple(backoff)
         self._sleep = sleep
         self._ack_timeout_s = ack_timeout_s
+        # Re-assert ML_UI_Apply every Nth poll (~0.5s at the 0.02s poll
+        # interval) so a trigger missed during an MSI Center sync window is
+        # re-fired once LEDKeeper2 is free. 0 disables re-assertion.
+        self._reassert_every = reassert_every
         self._areas: list[PerAreaSpec] = []
         self._initialized = False
         self._degraded = False
@@ -257,12 +261,25 @@ class RegistryBackend:
         self._env.set_value("SettingData", settingdata.build(entries))
         self._env.set_value("ML_UI_Apply", "True")
         deadline = time.monotonic() + self._ack_timeout_s
+        polls = 0
         while time.monotonic() < deadline:
             if self._env.read_value("ML_UI_Apply") != "True":
                 return
+            polls += 1
+            # A single ML_UI_Apply change fired while MSI Center is mid-sync
+            # (SyncMode=3, ~2s) can be missed and is not re-read once the sync
+            # completes. Re-writing "True" raises a fresh change-notification
+            # so LEDKeeper2 picks it up once it's free. SettingData is left
+            # untouched, so this is idempotent (no multi-apply race).
+            if self._reassert_every and polls % self._reassert_every == 0:
+                self._env.set_value("ML_UI_Apply", "True")
             self._sleep(0.02)
-        raise MLAPIStatusError(MLAPI_TIMEOUT, function="apply",
-                               message="ML_UI_Apply not acknowledged; is MSI Center running?")
+        sync = self._env.read_value("SyncMode")
+        raise MLAPIStatusError(
+            MLAPI_TIMEOUT, function="apply",
+            message=f"ML_UI_Apply not acknowledged after {self._ack_timeout_s}s "
+                    f"(SyncMode={sync!r}); MSI Center busy or not running — retry",
+        )
 
     # ---- writes ----
     def set_area(self, spec: PerAreaSpec, *, mode_index=None, r=None, g=None,

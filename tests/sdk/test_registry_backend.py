@@ -77,6 +77,20 @@ def test_set_area_patches_rgb_and_triggers_once():
     assert reg.count("set", "SettingData") == 1
 
 
+def test_trigger_reasserted_until_acked():
+    # A trigger fired while MSI Center is mid-sync (SyncMode=3) can be missed
+    # and never re-read after the sync completes. The backend must re-assert
+    # ML_UI_Apply until LEDKeeper2 picks it up — without rewriting SettingData.
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_ack_after_n_triggers(2)   # first trigger ignored; ack on the 2nd
+    be = make_backend(reg, ack_timeout_s=1.0)
+    be.initialize()
+    be.set_area(be.discovered_areas[0], mode_index=7, r=1, g=1, b=1)  # must NOT time out
+    assert reg.count("set", "ML_UI_Apply") >= 2     # re-asserted
+    assert reg.count("set", "SettingData") == 1     # SettingData written exactly once
+    assert reg._values["ML_UI_Apply"] == "False"    # finally acknowledged
+
+
 def test_set_area_gpu_uses_12_field_offsets():
     # Regression: writing GPU RGB must not clobber the mode int (field 5).
     reg = FakeRegistry(setting_data=BLOB)
