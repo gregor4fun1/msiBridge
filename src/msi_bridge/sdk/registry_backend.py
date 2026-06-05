@@ -17,6 +17,7 @@ from typing import Protocol
 
 from msi_bridge.errors import (
     MLAPI_DEVICE_NOT_FOUND,
+    MLAPI_NOT_SUPPORTED,
     MLAPI_TIMEOUT,
     MLAPIStatusError,
 )
@@ -287,6 +288,16 @@ class RegistryBackend:
         self.apply_bulk([AreaWrite(spec, mode_index, r, g, b, brightness, speed)])
 
     def apply_bulk(self, writes: list[AreaWrite]) -> None:
+        if self._env.read_value("CurrentPartPage") == "ALL":
+            # MSI Center's "All Sync" page is active: LEDKeeper2 drives every
+            # device from the synced colour and ignores the per-area
+            # SettingData entries we write. Refuse clearly instead of writing
+            # into the void. (Auto-leaving All Sync is fragile — Phase 3.)
+            raise MLAPIStatusError(
+                MLAPI_NOT_SUPPORTED, function="apply",
+                message="MSI Center 'All Sync' is active; per-area control is "
+                        "overridden. Disable All Sync in MSI Center to control "
+                        "areas individually.")
         blob = self._env.read_value("SettingData")
         if not blob:
             raise MLAPIStatusError(MLAPI_TIMEOUT, function="apply",

@@ -77,6 +77,21 @@ def test_set_area_patches_rgb_and_triggers_once():
     assert reg.count("set", "SettingData") == 1
 
 
+def test_all_sync_active_is_rejected_without_writing():
+    # MSI Center's "All Sync" page (CurrentPartPage == "ALL") overrides per-area
+    # control; the backend must refuse clearly instead of writing into the void.
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_external_write("CurrentPartPage", "ALL")
+    be = make_backend(reg)
+    be.initialize()
+    with pytest.raises(MLAPIStatusError) as ei:
+        be.set_area(be.discovered_areas[0], mode_index=7, r=0, g=255, b=0)
+    assert ei.value.code == -103          # MLAPI_NOT_SUPPORTED -> HTTP 409
+    assert "All Sync" in ei.value.message
+    assert reg.count("set", "SettingData") == 0
+    assert reg.count("set", "ML_UI_Apply") == 0
+
+
 def test_identical_write_is_a_noop_without_trigger():
     # Re-applying the exact current state must NOT fire a trigger: LEDKeeper2
     # ignores an unchanged SettingData and never resets ML_UI_Apply, which
