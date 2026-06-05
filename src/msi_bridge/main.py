@@ -31,7 +31,11 @@ logging.getLogger("multipart").setLevel(logging.INFO)
 def create_app(controller_factory: Callable[[], MysticLightController] | None = None) -> FastAPI:
     if controller_factory is None:
         def controller_factory():
-            return MysticLightController()
+            from pathlib import Path
+            dat = Path(settings.msi_dat_path) if settings.msi_dat_path else None
+            return MysticLightController(
+                wait_timeout_s=settings.msi_wait_timeout_s, dat_path=dat,
+            )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

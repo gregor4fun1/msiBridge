@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     port: int = 8765
     cors_origins: list[str] | None = None
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
+    msi_wait_timeout_s: float = 120.0
+    msi_dat_path: str | None = None
 
     @field_validator("cors_origins", mode="before")
     @classmethod
