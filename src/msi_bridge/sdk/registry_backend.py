@@ -257,8 +257,8 @@ class RegistryBackend:
             entry.set_speed(w_speed)
         entry.validate()
 
-    def _write_and_trigger(self, entries: list[settingdata.DeviceEntry]) -> None:
-        self._env.set_value("SettingData", settingdata.build(entries))
+    def _write_and_trigger(self, blob: str) -> None:
+        self._env.set_value("SettingData", blob)
         self._env.set_value("ML_UI_Apply", "True")
         deadline = time.monotonic() + self._ack_timeout_s
         polls = 0
@@ -300,7 +300,15 @@ class RegistryBackend:
                                        message=str(e)) from e
             self._patch_entry(entry, w.mode_index, w.r, w.g, w.b,
                               w.brightness, w.speed)
-        self._write_and_trigger(entries)
+        new_blob = settingdata.build(entries)
+        if new_blob == blob:
+            # Nothing changed. LEDKeeper2 ignores an unchanged SettingData and
+            # never resets ML_UI_Apply (re-sending the same colour would hang),
+            # so treat it as an idempotent no-op — the hardware is already in
+            # the requested state.
+            logger.info("apply: SettingData unchanged; nothing to apply (no-op)")
+            return
+        self._write_and_trigger(new_blob)
 
     # ---- reads ----
     def live_state_snapshot(self) -> list[LiveArea]:

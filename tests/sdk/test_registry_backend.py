@@ -77,6 +77,20 @@ def test_set_area_patches_rgb_and_triggers_once():
     assert reg.count("set", "SettingData") == 1
 
 
+def test_identical_write_is_a_noop_without_trigger():
+    # Re-applying the exact current state must NOT fire a trigger: LEDKeeper2
+    # ignores an unchanged SettingData and never resets ML_UI_Apply, which
+    # otherwise hangs (the real cause of "send the same colour twice -> -2").
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_no_ack()                     # any fired trigger would time out
+    be = make_backend(reg, ack_timeout_s=0.05)
+    be.initialize()
+    pch = be.discovered_areas[0]              # BLOB has PCH mode=7 rgb=255,0,255
+    be.set_area(pch, mode_index=7, r=255, g=0, b=255)   # identical -> no-op, no raise
+    assert reg.count("set", "SettingData") == 0
+    assert reg.count("set", "ML_UI_Apply") == 0
+
+
 def test_trigger_reasserted_until_acked():
     # A trigger fired while MSI Center is mid-sync (SyncMode=3) can be missed
     # and never re-read after the sync completes. The backend must re-assert
