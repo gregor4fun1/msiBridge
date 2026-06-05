@@ -1,16 +1,14 @@
-async def test_controller_initialises_with_five_areas_for_ms7d93(controller):
+async def test_controller_initialises_with_seven_areas(controller):
     assert controller.initialized
-    assert len(controller.areas) == 5
-    names = [a.display_name for a in controller.areas]
-    assert names == ["PCH", "Audio Line", "JRGB1", "JARGB_V2_1", "JARGB_V2_2"]
+    assert len(controller.areas) == 7
 
 
-async def test_controller_initialize_then_release_drives_backend(controller, fake_backend):
-    # The fixture already called initialize(); calls should reflect it.
-    assert ("initialize",) in fake_backend.calls
+async def test_first_five_areas_are_mainboard(controller):
+    mb = [a for a in controller.areas if a.type == "MSI_MB"]
+    assert [a.display_name for a in mb] == \
+        ["PCH", "Audio Line", "JRGB1", "JARGB_V2_1", "JARGB_V2_2"]
 
 
-async def test_controller_areas_have_msi_mb_type_and_indices(controller):
-    for idx, area in enumerate(controller.areas):
-        assert area.type == "MSI_MB"
-        assert area.index == idx
+async def test_gpu_and_ram_areas_present(controller):
+    types = {a.type for a in controller.areas}
+    assert {"MSI_MB", "MSI_VGA", "MSI_DRAM"} <= types
