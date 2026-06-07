@@ -22,7 +22,7 @@ def test_status_names_complete():
 
 def test_http_mapping():
     assert mlapi_status_to_http(-102) == 404
-    assert mlapi_status_to_http(-101) == 400
+    assert mlapi_status_to_http(-101) == 422   # invalid argument = unprocessable
     assert mlapi_status_to_http(-103) == 409
     assert mlapi_status_to_http(-4) == 503
     assert mlapi_status_to_http(-3) == 503
