@@ -64,8 +64,17 @@ The installer opens the configured TCP port on the Private firewall profile.
 - `POST /led/apply` `{areas:[{type,index,mode?,r?,g?,b?,brightness?,speed?}]}`
   — atomic multi-area update (one registry write + one trigger). Validates
   every item first; 422 with a `failures` list if any is invalid (writes
-  nothing), else 204.
-- `GET /healthz` — `ok` / `degraded`.
+  nothing), else 202.
+- `GET /healthz` — `ok` / `degraded`, plus `pending` (areas waiting to apply)
+  and `last_apply` (the background pacer's last result).
+
+- **Accept semantics:** the write endpoints (`/led/color|style|brightness|speed|apply`)
+  return **`202 Accepted`** — the change is validated immediately (you still get
+  `404`/`409`/`422` for a bad area/mode/range) and then applied by a background
+  pacer that coalesces rapid updates to the latest state and waits for MSI Center
+  between applies (no more dropped triggers / `-2` timeouts under rapid input).
+  The live LED state is `GET /devices`; the last apply's result is in
+  `GET /healthz` (`last_apply`, `pending`).
 
 ## Verified hardware
 
