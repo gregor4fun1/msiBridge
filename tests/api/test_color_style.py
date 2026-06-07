@@ -36,3 +36,15 @@ def test_post_style_unsupported_returns_409(client):
                                          "style": "NotAReal Style"})
     assert r.status_code == 409
     assert r.json()["code"] == "MLAPI_NOT_SUPPORTED"
+
+
+def test_post_style_eventually_applied(client):
+    from tests.api.conftest import wait_for
+    client.post("/led/style", json={"type": "MSI_MB", "index": 0, "style": "Breathing"})
+
+    def applied():
+        a = next(x for x in client.get("/devices").json()["areas"]
+                 if x["type"] == "MSI_MB" and x["index"] == 0)
+        return a["mode_index"] == 5            # Breathing is index 5 on the MB list
+
+    assert wait_for(applied) is True
