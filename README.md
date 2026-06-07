@@ -74,7 +74,8 @@ The installer opens the configured TCP port on the Private firewall profile.
   `cpu_temp` (`{colors, thresholds}`), `disable_zones` (`{front, side}`, GPU).
   `params` require the item's `mode`; unknown/out-of-range/wrong-mode params →
   `422`. Partial updates are fine (omitted params keep their value). `GET
-  /devices` lists each area's `params_by_mode` and decoded `current_params`.
+  /devices` lists each area's `params_by_mode` (each param shape includes a
+  `default` the UI can pre-fill) and decoded `current_params`.
 
 - **Accept semantics:** the write endpoints (`/led/color|style|brightness|speed|apply`)
   return **`202 Accepted`** — the change is validated immediately (you still get

@@ -111,3 +111,25 @@ def test_disable_zones_gpu_all_modes():
     # accepted in any GPU mode (written every apply)
     assert "disable_zones" in sp.descriptors_for(GPU, 0x42)
     assert "disable_zones" in sp.descriptors_for(GPU, 0x15)
+
+
+def test_descriptor_defaults_in_shape():
+    # each kind exposes a sensible default in its shape() for the UI
+    assert sp.DIRECTION.shape()["default"] == 0
+    assert sp.CYCLE_NUMBER.shape()["default"] == 100
+    assert sp.CPU_TEMP.shape()["default"] == {
+        "colors": [[0, 255, 0], [255, 255, 0], [255, 0, 0]],
+        "thresholds": [50, 70, 90]}
+    assert sp.DISABLE_ZONES.shape()["default"] == {"front": False, "side": False}
+    pal = sp.PALETTE.shape()["default"]
+    assert isinstance(pal, list) and all(len(c) == 3 for c in pal)
+    # defaults are themselves valid inputs
+    sp.CPU_TEMP.validate(sp.CPU_TEMP.shape()["default"])
+    sp.PALETTE.validate(sp.PALETTE.shape()["default"])
+    sp.DISABLE_ZONES.validate(sp.DISABLE_ZONES.shape()["default"])
+
+
+def test_params_by_mode_carries_defaults():
+    pbm = sp.params_by_mode(GPU)
+    wave = {p["name"]: p for p in pbm["Wave"]}
+    assert wave["direction"]["default"] == 0

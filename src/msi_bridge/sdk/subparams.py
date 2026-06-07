@@ -52,7 +52,8 @@ class DirectionParam:
         return ("CORSAIR DRAM DIRECTION", 2)
 
     def shape(self) -> dict:
-        return {"name": self.name, "kind": self.kind, "min": 0, "max": 1}
+        return {"name": self.name, "kind": self.kind, "min": 0, "max": 1,
+                "default": 0}
 
     def validate(self, value: Any) -> None:
         if not isinstance(value, int) or value not in (0, 1):
@@ -81,7 +82,8 @@ class CycleNumberParam:
         return int(spec.display_name.rsplit("_", 1)[-1])
 
     def shape(self) -> dict:
-        return {"name": self.name, "kind": self.kind, "min": 1, "max": 255}
+        return {"name": self.name, "kind": self.kind, "min": 1, "max": 255,
+                "default": 100}
 
     def validate(self, value: Any) -> None:
         if not isinstance(value, int) or not 1 <= value <= 255:
@@ -110,7 +112,10 @@ class PaletteParam:
         return ["MultiColorsM", "MultiColorsM_Flame"]
 
     def shape(self) -> dict:
-        return {"name": self.name, "kind": self.kind, "max_colors": 12}
+        # a 7-colour rainbow as a sensible UI starting palette (not MSI's exact)
+        return {"name": self.name, "kind": self.kind, "max_colors": 12,
+                "default": [[255, 0, 0], [255, 127, 0], [255, 255, 0],
+                            [0, 255, 0], [0, 0, 255], [75, 0, 130], [148, 0, 211]]}
 
     def validate(self, value: Any) -> None:
         if not isinstance(value, list) or not 1 <= len(value) <= 12:
@@ -137,7 +142,9 @@ class CpuTempParam:
 
     def shape(self) -> dict:
         return {"name": self.name, "kind": self.kind,
-                "colors": 3, "thresholds": 3, "max_threshold": 127}
+                "colors": 3, "thresholds": 3, "max_threshold": 127,
+                "default": {"colors": [[0, 255, 0], [255, 255, 0], [255, 0, 0]],
+                            "thresholds": [50, 70, 90]}}
 
     def validate(self, value: Any) -> None:
         if not isinstance(value, dict):
@@ -174,7 +181,8 @@ class DisableZonesParam:
     kind = "zones"
 
     def shape(self) -> dict:
-        return {"name": self.name, "kind": self.kind, "fields": ["front", "side"]}
+        return {"name": self.name, "kind": self.kind, "fields": ["front", "side"],
+                "default": {"front": False, "side": False}}
 
     def validate(self, value: Any) -> None:
         if (not isinstance(value, dict)
