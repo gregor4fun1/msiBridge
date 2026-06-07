@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from msi_bridge.models import (
+    ApplyAreaItem,
     AreaRef,
     DevicesResponse,
     ErrorResponse,
@@ -121,9 +122,6 @@ def test_health_response_pacing_fields_default():
                         pending=2, last_apply={"ok": True, "error": None,
                                                "at": 1.0, "areas": 2})
     assert h2.pending == 2 and h2.last_apply["ok"] is True
-
-
-from msi_bridge.models import ApplyAreaItem, LedAreaInfo, SetStyleRequest
 
 
 def test_apply_item_and_style_accept_params():

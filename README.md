@@ -68,6 +68,14 @@ The installer opens the configured TCP port on the Private firewall profile.
 - `GET /healthz` — `ok` / `degraded`, plus `pending` (areas waiting to apply)
   and `last_apply` (the background pacer's last result).
 
+- **Sub-parameters:** `/led/style` and `/led/apply` items accept an optional
+  `params` object for mode-specific settings — `direction` (GPU Wave / RAM
+  Rainbow), `cycle_number` (JARGB strips), `palette` (Flame / GPU Color Cycle),
+  `cpu_temp` (`{colors, thresholds}`), `disable_zones` (`{front, side}`, GPU).
+  `params` require the item's `mode`; unknown/out-of-range/wrong-mode params →
+  `422`. Partial updates are fine (omitted params keep their value). `GET
+  /devices` lists each area's `params_by_mode` and decoded `current_params`.
+
 - **Accept semantics:** the write endpoints (`/led/color|style|brightness|speed|apply`)
   return **`202 Accepted`** — the change is validated immediately (you still get
   `404`/`409`/`422` for a bad area/mode/range) and then applied by a background
