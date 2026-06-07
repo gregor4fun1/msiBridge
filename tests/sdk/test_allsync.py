@@ -1,3 +1,5 @@
+import pytest
+
 from msi_bridge.sdk import allsync as a
 from msi_bridge.sdk import settingdata
 
@@ -88,3 +90,55 @@ def test_build_chan_for_devices_appends_abl():
     devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
     chan = a.build_chan(devs[:1])   # only MB synced
     assert chan == "Style_Button_MB|MS-7D93_1|0|5,Style_Button_ABLdevice|ABLdevice|0|1,"
+
+
+def test_params_for_gating():
+    assert a.params_for("Steady") == "color"
+    assert a.params_for("CPUTemp") == "cpu_temp"
+    assert a.params_for("Music") == "music"
+    assert a.params_for("Off") is None
+
+
+def test_color_encode_decode():
+    ml3_rgb, regs = a.encode_param("color", [10, 20, 30])
+    assert ml3_rgb == (10, 20, 30)
+    assert regs == {"CurrentAllSyncR": "10", "CurrentAllSyncG": "20",
+                    "CurrentAllSyncB": "30"}
+    assert a.decode_param("color", (10, 20, 30), {}.get) == [10, 20, 30]
+    with pytest.raises(a.AllSyncParamError):
+        a.encode_param("color", [256, 0, 0])
+
+
+def test_cpu_temp_encode_decode():
+    val = {"colors": [[0, 255, 0], [0, 0, 255], [255, 0, 0]],
+           "thresholds": [50, 70, 90]}
+    ml3_rgb, regs = a.encode_param("cpu_temp", val)
+    assert ml3_rgb is None
+    assert regs == {"MultiColorsAllsync_CPUTemp": "0,255,0,0,0,255,255,0,0,",
+                    "Allsync_CPUTemp0": "50", "Allsync_CPUTemp1": "70",
+                    "Allsync_CPUTemp2": "90"}
+    read = regs.get
+    assert a.decode_param("cpu_temp", None, read) == val
+
+
+def test_music_encode_decode():
+    val = {"rainbow": False,
+           "colors": [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]],
+           "toggles": [True, True, True, False]}
+    ml3_rgb, regs = a.encode_param("music", val)
+    assert ml3_rgb is None
+    assert regs["Allsync_MusicRainbow"] == "False"
+    assert regs["Allsync_MultiColors"] == "255,0,0,0,255,0,0,0,255,255,255,255,"
+    assert regs["AllSync_MusicToggles"] == "True,True,True,False,"
+    assert a.decode_param("music", None, regs.get) == val
+
+
+def test_param_defaults():
+    assert a.param_default("color") == [255, 0, 0]
+    assert a.param_default("cpu_temp") == {
+        "colors": [[0, 255, 0], [0, 0, 255], [255, 0, 0]],
+        "thresholds": [50, 70, 90]}
+    assert a.param_default("music") == {
+        "rainbow": True,
+        "colors": [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]],
+        "toggles": [True, True, True, True]}

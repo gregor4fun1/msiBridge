@@ -8,8 +8,9 @@ investigation notes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any, Callable
 
-from msi_bridge.sdk import settingdata
+from msi_bridge.sdk import settingdata, subparams
 
 TYPE_FOR_CLASS = {"M": "MSI_MB", "V": "MSI_VGA", "T": "MSI_DRAM"}
 BUTTON_FOR_CLASS = {"M": "Style_Button_MB", "V": "Style_Button_VGA",
@@ -136,3 +137,122 @@ def build_chan(devices: list[SyncDevice]) -> str:
     """AllSyncChan for the chosen synced devices, with the ABL tail appended."""
     segs = [segment_for(d) for d in devices] + [Segment.parse_one(ABL_SEGMENT)]
     return render_chan(segs)
+
+
+Reader = Callable[[str], "str | None"]
+
+
+class AllSyncParamError(ValueError):
+    """An invalid All-Sync mode parameter value."""
+
+
+def params_for(mode: str) -> str | None:
+    m = MODE_BY_NAME.get(mode)
+    return m.param if m else None
+
+
+def _rgb_ok(c: Any) -> bool:
+    return (isinstance(c, (list, tuple)) and len(c) == 3
+            and all(isinstance(x, int) and 0 <= x <= 255 for x in c))
+
+
+# ---- color (Steady / Breath / Flashing) ----
+def _color_validate(v: Any) -> None:
+    if not _rgb_ok(v):
+        raise AllSyncParamError("color must be [r,g,b] in 0..255")
+
+
+def _color_encode(v: Any) -> tuple[tuple[int, int, int] | None, dict[str, str]]:
+    r, g, b = v
+    return (r, g, b), {"CurrentAllSyncR": str(r), "CurrentAllSyncG": str(g),
+                       "CurrentAllSyncB": str(b)}
+
+
+def _color_decode(ml3_rgb, read: Reader) -> Any:
+    return list(ml3_rgb) if ml3_rgb is not None else None
+
+
+# ---- cpu_temp (CPUTemp) ----
+def _cpu_temp_validate(v: Any) -> None:
+    subparams.CPU_TEMP.validate(v)   # {colors:[3xRGB], thresholds:[3 ints 0..127]}
+
+
+def _cpu_temp_encode(v: Any) -> tuple[None, dict[str, str]]:
+    csv = "".join(f"{c[0]},{c[1]},{c[2]}," for c in v["colors"])
+    out = {"MultiColorsAllsync_CPUTemp": csv}
+    for i, t in enumerate(v["thresholds"]):
+        out[f"Allsync_CPUTemp{i}"] = str(t)
+    return None, out
+
+
+def _cpu_temp_decode(ml3_rgb, read: Reader) -> Any:
+    raw = read("MultiColorsAllsync_CPUTemp")
+    thr = [read(f"Allsync_CPUTemp{i}") for i in range(3)]
+    if not raw or any(t is None for t in thr):
+        return None
+    nums = [int(x) for x in raw.split(",") if x != ""][:9]
+    colors = [nums[i:i + 3] for i in range(0, 9, 3)]
+    return {"colors": colors, "thresholds": [int(t) for t in thr]}
+
+
+# ---- music (Music) ----
+def _music_validate(v: Any) -> None:
+    if not isinstance(v, dict):
+        raise AllSyncParamError("music must be an object")
+    if not isinstance(v.get("rainbow"), bool):
+        raise AllSyncParamError("music.rainbow must be a bool")
+    colors = v.get("colors")
+    toggles = v.get("toggles")
+    if not isinstance(colors, list) or len(colors) != 4 or not all(_rgb_ok(c) for c in colors):
+        raise AllSyncParamError("music.colors must be exactly 4 [r,g,b] in 0..255")
+    if (not isinstance(toggles, list) or len(toggles) != 4
+            or not all(isinstance(t, bool) for t in toggles)):
+        raise AllSyncParamError("music.toggles must be exactly 4 bools")
+
+
+def _music_encode(v: Any) -> tuple[None, dict[str, str]]:
+    colors_csv = "".join(f"{c[0]},{c[1]},{c[2]}," for c in v["colors"])
+    toggles_csv = "".join(("True" if t else "False") + "," for t in v["toggles"])
+    return None, {
+        "Allsync_MusicRainbow": "True" if v["rainbow"] else "False",
+        "Allsync_MultiColors": colors_csv,
+        "AllSync_MusicToggles": toggles_csv,
+    }
+
+
+def _music_decode(ml3_rgb, read: Reader) -> Any:
+    rainbow = read("Allsync_MusicRainbow")
+    colors_raw = read("Allsync_MultiColors")
+    toggles_raw = read("AllSync_MusicToggles")
+    if rainbow is None or not colors_raw or not toggles_raw:
+        return None
+    nums = [int(x) for x in colors_raw.split(",") if x != ""][:12]
+    colors = [nums[i:i + 3] for i in range(0, 12, 3)]
+    toggles = [t == "True" for t in toggles_raw.split(",") if t != ""][:4]
+    return {"rainbow": rainbow == "True", "colors": colors, "toggles": toggles}
+
+
+_PARAMS = {
+    "color": (_color_validate, _color_encode, _color_decode, lambda: [255, 0, 0]),
+    "cpu_temp": (_cpu_temp_validate, _cpu_temp_encode, _cpu_temp_decode,
+                 lambda: {"colors": [[0, 255, 0], [0, 0, 255], [255, 0, 0]],
+                          "thresholds": [50, 70, 90]}),
+    "music": (_music_validate, _music_encode, _music_decode,
+              lambda: {"rainbow": True,
+                       "colors": [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]],
+                       "toggles": [True, True, True, True]}),
+}
+
+
+def encode_param(kind: str, value: Any) -> tuple[tuple[int, int, int] | None, dict[str, str]]:
+    validate, encode, _decode, _default = _PARAMS[kind]
+    validate(value)
+    return encode(value)
+
+
+def decode_param(kind: str, ml3_rgb, read: Reader) -> Any:
+    return _PARAMS[kind][2](ml3_rgb, read)
+
+
+def param_default(kind: str) -> Any:
+    return _PARAMS[kind][3]()
