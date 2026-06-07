@@ -34,8 +34,6 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             from pathlib import Path
             dat = Path(settings.msi_dat_path) if settings.msi_dat_path else None
             return MysticLightController(
-                sync_timeout_s=settings.msi_sync_timeout_s,
-                poll_interval_s=settings.pacer_poll_interval_s,
                 wait_timeout_s=settings.msi_wait_timeout_s, dat_path=dat,
             )
 

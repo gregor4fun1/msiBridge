@@ -49,7 +49,6 @@ class FakeBackend:
         self._live: dict[tuple[str, int], LiveArea] = {}
         self.calls: list[tuple] = []
         self._init_should_degrade = False
-        self._idle = True
         self._apply_error: BaseException | None = None
 
     # ---- properties ----
@@ -73,12 +72,6 @@ class FakeBackend:
     def force_degraded(self, reason: str = "fake degraded") -> None:
         self._init_should_degrade = True
         self._degrade_reason = reason
-
-    def is_idle(self) -> bool:
-        return self._idle
-
-    def set_idle(self, value: bool) -> None:
-        self._idle = value
 
     def force_apply_error(self, exc: BaseException) -> None:
         self._apply_error = exc

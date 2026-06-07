@@ -29,8 +29,7 @@ logger = logging.getLogger("msi_bridge.controller")
 
 
 class MysticLightController:
-    def __init__(self, *, sync_timeout_s: float = 4.0,
-                 poll_interval_s: float = 0.05, **backend_kwargs: Any) -> None:
+    def __init__(self, **backend_kwargs: Any) -> None:
         self._backend = RegistryBackend(**backend_kwargs)
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="registry")
         self._lock = asyncio.Lock()
@@ -39,8 +38,6 @@ class MysticLightController:
         self.control_events: asyncio.Queue[dict] = asyncio.Queue()
         self._recovery_in_progress = False
         self._recovery_attempts = 0
-        self._sync_timeout_s = sync_timeout_s
-        self._poll_interval_s = poll_interval_s
         self._desired: dict[tuple[str, int], dict] = {}
         self._pacer_event = asyncio.Event()
         self._last_apply: dict | None = None
@@ -213,19 +210,14 @@ class MysticLightController:
         return []
 
     # ---- pacer ----
-    async def _wait_idle(self) -> bool:
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._sync_timeout_s
-        while loop.time() < deadline:
-            if await self._call(self._backend.is_idle):
-                return True
-            await asyncio.sleep(self._poll_interval_s)
-        return await self._call(self._backend.is_idle)
-
     async def _drain_pending(self) -> None:
+        # Apply the latest desired state. apply_bulk already paces us: it writes
+        # SettingData + ML_UI_Apply and waits for LEDKeeper2's ack
+        # (ML_UI_Apply -> False, ~130 ms) before returning. Rapid writes that
+        # arrive during an apply coalesce into _desired and are picked up on the
+        # next loop iteration. No fixed SyncMode wait — the ack is the signal.
         if not self.initialized or not self._desired:
             return
-        await self._wait_idle()
         async with self._lock:
             if not self._desired:
                 return
@@ -241,7 +233,6 @@ class MysticLightController:
                 self._last_apply = {"ok": False, "error": e.message,
                                     "at": time.time(), "areas": len(writes)}
                 logger.warning("pacer apply failed: %s", e.message)
-        await self._wait_idle()
 
     async def run_pacer(self) -> None:
         try:

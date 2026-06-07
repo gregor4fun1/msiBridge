@@ -71,10 +71,10 @@ The installer opens the configured TCP port on the Private firewall profile.
 - **Accept semantics:** the write endpoints (`/led/color|style|brightness|speed|apply`)
   return **`202 Accepted`** — the change is validated immediately (you still get
   `404`/`409`/`422` for a bad area/mode/range) and then applied by a background
-  pacer that coalesces rapid updates to the latest state and waits for MSI Center
-  between applies (no more dropped triggers / `-2` timeouts under rapid input).
-  The live LED state is `GET /devices`; the last apply's result is in
-  `GET /healthz` (`last_apply`, `pending`).
+  pacer that coalesces rapid updates to the latest state and applies them as fast
+  as MSI Center acknowledges each write (no more dropped triggers / `-2` timeouts
+  under rapid input). The live LED state is `GET /devices`; the last apply's
+  result is in `GET /healthz` (`last_apply`, `pending`).
 
 ## Verified hardware
 

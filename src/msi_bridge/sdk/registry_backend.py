@@ -322,13 +322,6 @@ class RegistryBackend:
         self._write_and_trigger(new_blob)
 
     # ---- reads ----
-    def is_idle(self) -> bool:
-        """True when MSI Center is not mid-apply (SyncMode != "3"). SyncMode is
-        LEDKeeper2's busy flag (3 = sync in progress, 1 = idle); absent → idle.
-        Read-only — never written (format-doc Finding #2)."""
-        value = self._env.read_value("SyncMode")
-        return value is None or value == "1"
-
     def live_state_snapshot(self) -> list[LiveArea]:
         blob = self._env.read_value("SettingData")
         if not blob:

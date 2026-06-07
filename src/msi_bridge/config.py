@@ -18,8 +18,6 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
     msi_wait_timeout_s: float = 120.0
     msi_dat_path: str | None = None
-    msi_sync_timeout_s: float = 4.0
-    pacer_poll_interval_s: float = 0.05
 
     @field_validator("cors_origins", mode="before")
     @classmethod

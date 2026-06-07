@@ -176,22 +176,3 @@ def test_live_snapshot_reflects_external_write():
     snap = {(a.type, a.index): a for a in be.live_state_snapshot()}
     pch = snap[("MSI_MB", 0)]
     assert (pch.r, pch.g, pch.b) == (0, 0, 255)
-
-
-def test_is_idle_reads_syncmode():
-    reg = FakeRegistry(setting_data=BLOB)
-    be = make_backend(reg)
-    be.initialize()
-    assert be.is_idle() is True                       # SyncMode defaults to "1"
-    reg.simulate_external_write("SyncMode", "3")
-    assert be.is_idle() is False                      # apply in progress
-    reg.simulate_external_write("SyncMode", "1")
-    assert be.is_idle() is True
-
-
-def test_is_idle_true_when_syncmode_absent():
-    reg = FakeRegistry(setting_data=BLOB)
-    reg._values.pop("SyncMode", None)
-    be = make_backend(reg)
-    be.initialize()
-    assert be.is_idle() is True                       # absent → treat as idle
