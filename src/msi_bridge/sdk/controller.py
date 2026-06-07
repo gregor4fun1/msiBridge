@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -28,7 +29,8 @@ logger = logging.getLogger("msi_bridge.controller")
 
 
 class MysticLightController:
-    def __init__(self, **backend_kwargs: Any) -> None:
+    def __init__(self, *, sync_timeout_s: float = 4.0,
+                 poll_interval_s: float = 0.05, **backend_kwargs: Any) -> None:
         self._backend = RegistryBackend(**backend_kwargs)
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="registry")
         self._lock = asyncio.Lock()
@@ -37,6 +39,11 @@ class MysticLightController:
         self.control_events: asyncio.Queue[dict] = asyncio.Queue()
         self._recovery_in_progress = False
         self._recovery_attempts = 0
+        self._sync_timeout_s = sync_timeout_s
+        self._poll_interval_s = poll_interval_s
+        self._desired: dict[tuple[str, int], dict] = {}
+        self._pacer_event = asyncio.Event()
+        self._last_apply: dict | None = None
 
     # ---- properties ----
     @property
@@ -57,6 +64,25 @@ class MysticLightController:
     def invalidate_style_cache(self) -> None:
         # No cache in the registry backend; kept for ws.py compatibility.
         return None
+
+    @property
+    def last_apply(self) -> dict | None:
+        return self._last_apply
+
+    @property
+    def pending(self) -> int:
+        return len(self._desired)
+
+    def _enqueue(self, key: tuple[str, int], **fields: Any) -> None:
+        cur = self._desired.setdefault(key, {})
+        cur.update({k: v for k, v in fields.items() if v is not None})
+        self._pacer_event.set()
+
+    def _build_write(self, key: tuple[str, int], fields: dict) -> AreaWrite:
+        spec = self._area_index[key]
+        return AreaWrite(spec, mode_index=fields.get("mode_index"),
+                         r=fields.get("r"), g=fields.get("g"), b=fields.get("b"),
+                         brightness=fields.get("brightness"), speed=fields.get("speed"))
 
     # ---- lifecycle ----
     async def initialize(self) -> None:
@@ -111,16 +137,13 @@ class MysticLightController:
         if static is None:
             raise MLAPIStatusError(MLAPI_NOT_SUPPORTED, function="set_color",
                                    message=f"area {type_}[{index}] has no static colour mode")
-        async with self._lock:
-            await self._call(self._backend.set_area, spec,
-                             mode_index=static, r=r, g=g, b=b)
+        self._enqueue(spec.key, mode_index=static, r=r, g=g, b=b)
 
     async def set_style(self, type_: str, index: int, style: str) -> None:
         self._require_initialized("set_style")
         spec = self._resolve(type_, index, "set_style")
         idx = self._mode_index(spec, style, "set_style")
-        async with self._lock:
-            await self._call(self._backend.set_area, spec, mode_index=idx)
+        self._enqueue(spec.key, mode_index=idx)
 
     async def set_brightness(self, type_: str, index: int, level: int) -> None:
         self._require_initialized("set_brightness")
@@ -128,8 +151,7 @@ class MysticLightController:
         if spec.max_bright == 0 or not 0 <= level <= spec.max_bright:
             raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_brightness",
                                    message=f"brightness {level} out of range 0..{spec.max_bright}")
-        async with self._lock:
-            await self._call(self._backend.set_area, spec, brightness=level)
+        self._enqueue(spec.key, brightness=level)
 
     async def set_speed(self, type_: str, index: int, level: int) -> None:
         self._require_initialized("set_speed")
@@ -137,8 +159,7 @@ class MysticLightController:
         if not 0 <= level <= spec.max_speed:
             raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_speed",
                                    message=f"speed {level} out of range 0..{spec.max_speed}")
-        async with self._lock:
-            await self._call(self._backend.set_area, spec, speed=level)
+        self._enqueue(spec.key, speed=level)
 
     async def set_per_led_frame(self, type_: str, index: int,
                                 colors: list[tuple[int, int, int]]) -> None:
@@ -186,9 +207,50 @@ class MysticLightController:
                                     brightness=br, speed=sp))
         if failures:
             return failures
-        async with self._lock:
-            await self._call(self._backend.apply_bulk, writes)
+        for w in writes:
+            self._enqueue(w.spec.key, mode_index=w.mode_index, r=w.r, g=w.g, b=w.b,
+                          brightness=w.brightness, speed=w.speed)
         return []
+
+    # ---- pacer ----
+    async def _wait_idle(self) -> bool:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._sync_timeout_s
+        while loop.time() < deadline:
+            if await self._call(self._backend.is_idle):
+                return True
+            await asyncio.sleep(self._poll_interval_s)
+        return await self._call(self._backend.is_idle)
+
+    async def _drain_pending(self) -> None:
+        if not self.initialized or not self._desired:
+            return
+        await self._wait_idle()
+        async with self._lock:
+            if not self._desired:
+                return
+            snapshot = dict(self._desired)
+            self._desired.clear()
+            writes = [self._build_write(k, f) for k, f in snapshot.items()
+                      if k in self._area_index]
+            try:
+                await self._call(self._backend.apply_bulk, writes)
+                self._last_apply = {"ok": True, "error": None,
+                                    "at": time.time(), "areas": len(writes)}
+            except MLAPIStatusError as e:
+                self._last_apply = {"ok": False, "error": e.message,
+                                    "at": time.time(), "areas": len(writes)}
+                logger.warning("pacer apply failed: %s", e.message)
+        await self._wait_idle()
+
+    async def run_pacer(self) -> None:
+        try:
+            while True:
+                await self._pacer_event.wait()
+                self._pacer_event.clear()
+                await self._drain_pending()
+        except asyncio.CancelledError:
+            return
 
     # ---- reads ----
     async def read_live_state(self) -> list[LedAreaInfo]:

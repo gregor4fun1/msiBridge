@@ -3,14 +3,11 @@ import pytest
 from msi_bridge.errors import MLAPIStatusError
 
 
-async def test_set_style_writes_mode_index(controller, fake_backend):
-    fake_backend.calls.clear()
+async def test_set_style_enqueues_mode_index(controller, fake_backend):
     await controller.set_style("MSI_MB", 0, "Breathing")   # MB index 5
-    calls = [c for c in fake_backend.calls if c[0] == "set_area"]
-    assert len(calls) == 1
-    _, key, mode_index, *_ = calls[0]
-    assert key == ("MSI_MB", 0)
-    assert mode_index == 5
+    await controller._drain_pending()
+    live = {(a.type, a.index): a for a in await controller.read_live_state()}
+    assert live[("MSI_MB", 0)].mode_index == 5
 
 
 async def test_set_style_unknown_area_raises_404(controller):
