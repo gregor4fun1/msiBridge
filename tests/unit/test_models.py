@@ -110,3 +110,14 @@ def test_led_area_info_live_fields_optional():
                        supported_modes=["Static"], led_names=[], max_bright=5,
                        max_speed=3, static_style="Static", per_led_style=None)
     assert info.mode_index is None and info.color is None
+
+
+def test_health_response_pacing_fields_default():
+    from msi_bridge.models import HealthResponse
+    h = HealthResponse(status="ok", sdk_initialized=True, areas=7)
+    assert h.pending == 0
+    assert h.last_apply is None
+    h2 = HealthResponse(status="ok", sdk_initialized=True, areas=7,
+                        pending=2, last_apply={"ok": True, "error": None,
+                                               "at": 1.0, "areas": 2})
+    assert h2.pending == 2 and h2.last_apply["ok"] is True

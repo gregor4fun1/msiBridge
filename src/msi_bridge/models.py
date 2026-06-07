@@ -86,6 +86,8 @@ class HealthResponse(BaseModel):
     sdk_initialized: bool
     areas: int
     error: str | None = None
+    pending: int = 0
+    last_apply: dict | None = None
 
 
 class ErrorResponse(BaseModel):

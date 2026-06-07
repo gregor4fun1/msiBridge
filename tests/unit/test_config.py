@@ -40,3 +40,19 @@ def test_msi_settings_env_override(monkeypatch, tmp_path):
     s = Settings()
     assert s.msi_wait_timeout_s == 5.0
     assert s.msi_dat_path == r"C:\tmp\x.dat"
+
+
+def test_pacing_settings_defaults(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    s = Settings()
+    assert s.msi_sync_timeout_s == 4.0
+    assert s.pacer_poll_interval_s == 0.05
+
+
+def test_pacing_settings_env_override(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MSI_BRIDGE_MSI_SYNC_TIMEOUT_S", "3")
+    monkeypatch.setenv("MSI_BRIDGE_PACER_POLL_INTERVAL_S", "0.1")
+    s = Settings()
+    assert s.msi_sync_timeout_s == 3.0
+    assert s.pacer_poll_interval_s == 0.1
