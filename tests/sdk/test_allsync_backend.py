@@ -1,5 +1,6 @@
 import pytest
 
+from msi_bridge.errors import MLAPIStatusError
 from tests.sdk.fake_registry import FakeRegistry
 from tests.sdk.fake_ml3cfg import FakeMl3Cfg
 from tests.sdk.test_registry_backend import BLOB, SUPPORT
@@ -78,3 +79,33 @@ def test_read_allsync_roundtrip():
     assert set(st["devices"]) == {"MSI_MB", "MSI_DRAM"}
     assert st["mode"] == "Breath"
     assert st["params"] == {"color": [255, 0, 255]}
+
+
+def test_apply_bulk_auto_frees_synced_target_then_writes():
+    reg, ml3, be = _ready()
+    be.set_allsync(["MSI_MB", "MSI_DRAM"], "Steady", {"color": [1, 2, 3]})
+    pch = be.discovered_areas[0]                 # MSI_MB[0]
+    reg.simulate_ledkeeper_ack(after_reads=1)
+    be.set_area(pch, mode_index=7, r=9, g=9, b=9)
+    # MB freed from AllSyncChan, DRAM still synced, per-area write applied
+    assert "MS-7D93_1" not in reg._values["AllSyncChan"]
+    assert "CORSAIR VENGEANCE RGB PRO" in reg._values["AllSyncChan"]
+    assert "PCH,T,7,9,9,9" in reg._values["SettingData"]
+
+
+def test_apply_bulk_409_when_synced_and_auto_free_off():
+    reg = FakeRegistry(setting_data=BLOB)
+    ml3 = FakeMl3Cfg()
+    be = make_backend(reg, ml3, auto_free_allsync=False)
+    be.initialize()
+    be.set_allsync(["MSI_MB"], "Steady", {"color": [1, 2, 3]})
+    with pytest.raises(MLAPIStatusError) as ei:
+        be.set_area(be.discovered_areas[0], mode_index=7, r=9, g=9, b=9)
+    assert ei.value.code == -103       # MLAPI_NOT_SUPPORTED -> HTTP 409
+
+
+def test_apply_bulk_unsynced_target_writes_normally():
+    reg, ml3, be = _ready()
+    reg.simulate_ledkeeper_ack(after_reads=1)
+    be.set_area(be.discovered_areas[0], mode_index=7, r=5, g=6, b=7)
+    assert "PCH,T,7,5,6,7" in reg._values["SettingData"]

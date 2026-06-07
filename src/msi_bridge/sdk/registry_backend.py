@@ -325,21 +325,39 @@ class RegistryBackend:
 
     def apply_bulk(self, writes: list[AreaWrite],
                    extra: dict[str, str] | None = None) -> None:
-        if self._env.read_value("CurrentPartPage") == "ALL":
-            # MSI Center's "All Sync" page is active: LEDKeeper2 drives every
-            # device from the synced colour and ignores the per-area
-            # SettingData entries we write. Refuse clearly instead of writing
-            # into the void. (Auto-leaving All Sync is fragile — Phase 3.)
-            raise MLAPIStatusError(
-                MLAPI_NOT_SUPPORTED, function="apply",
-                message="MSI Center 'All Sync' is active; per-area control is "
-                        "overridden. Disable All Sync in MSI Center to control "
-                        "areas individually.")
         blob = self._env.read_value("SettingData")
         if not blob:
             raise MLAPIStatusError(MLAPI_TIMEOUT, function="apply",
                                    message="SettingData unavailable; MSI Center not running?")
         entries = settingdata.parse(blob)
+        # Per-device All-Sync handling: a synced target device is freed first
+        # (auto-free, default on) or refused (auto-free off). Replaces the old
+        # page-wide CurrentPartPage=="ALL" refusal.
+        synced = self.synced_keys()
+        if synced:
+            to_free: list[allsync.SyncDevice] = []
+            free_keys: set[str] = set()
+            by_key = {d.key: d for d in allsync.build_sync_devices(entries)}
+            for w in writes:
+                try:
+                    entry = settingdata.find(entries, w.spec.device_class, w.spec.match_key)
+                except KeyError:
+                    continue
+                key = allsync.device_key_for_entry(entry)
+                if key in synced and key not in free_keys:
+                    if not self._auto_free:
+                        raise MLAPIStatusError(
+                            MLAPI_NOT_SUPPORTED, function="apply",
+                            message=f"device {w.spec.type} is in All Sync; "
+                                    "per-area control is overridden. Disable All "
+                                    "Sync or enable auto-free.")
+                    to_free.append(by_key[key])
+                    free_keys.add(key)
+            if to_free:
+                self._free_devices(to_free)
+                # Re-read after the reload so we patch the current blob.
+                blob = self._env.read_value("SettingData")
+                entries = settingdata.parse(blob)
         for w in writes:
             try:
                 entry = settingdata.find(entries, w.spec.device_class, w.spec.match_key)
@@ -351,9 +369,6 @@ class RegistryBackend:
         new_blob = settingdata.build(entries)
         changed = new_blob != blob
         if not changed and not extra:
-            # Nothing changed and no sub-param writes. LEDKeeper2 ignores an
-            # unchanged SettingData and never resets ML_UI_Apply (re-sending the
-            # same colour would hang), so treat it as an idempotent no-op.
             logger.info("apply: nothing changed; no-op")
             return
         self._write_and_trigger(new_blob if changed else None, extra)
