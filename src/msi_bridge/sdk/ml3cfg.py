@@ -36,14 +36,18 @@ class KernelMl3Cfg:
 
     def read(self, section: str, key: str) -> str | None:
         import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         buf = ctypes.create_unicode_buffer(1024)
-        n = ctypes.windll.kernel32.GetPrivateProfileStringW(
-            section, key, "\0", buf, len(buf), self.path)
-        return buf[:n] if n >= 0 else None
+        # lpDefault "" = no default; an absent key yields n=0 -> "" (not None),
+        # matching FakeMl3Cfg's empty-string contract for absent keys.
+        n = kernel32.GetPrivateProfileStringW(
+            section, key, "", buf, len(buf), self.path)
+        return buf[:n]
 
     def write(self, section: str, key: str, value: str) -> None:
         import ctypes
-        ok = ctypes.windll.kernel32.WritePrivateProfileStringW(
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        ok = kernel32.WritePrivateProfileStringW(
             section, key, value, self.path)
         if not ok:
             raise OSError(ctypes.get_last_error(),
@@ -89,7 +93,8 @@ def read_synced(cfg: Ml3Cfg) -> tuple[str | None, tuple[int, int, int] | None]:
         if listing:
             r, g, b = (cfg.read(s, "ColorR"), cfg.read(s, "ColorG"),
                        cfg.read(s, "ColorB"))
-            rgb = ((int(r), int(g), int(b)) if r is not None and g is not None
-                   and b is not None else None)
+            # Absent keys are None (fake) or "" (real backend); both falsy.
+            # Modes without a colour (list_Rainbow/list_Off/...) have no Color*.
+            rgb = (int(r), int(g), int(b)) if r and g and b else None
             return s, rgb
     return None, None
