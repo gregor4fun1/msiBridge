@@ -43,7 +43,7 @@ async def post_color(req: SetColorRequest, request: Request):
 async def post_style(req: SetStyleRequest, request: Request):
     logger.info("POST /led/style -> %s[%d] style=%r",
                 req.type, req.index, req.style)
-    await _ctrl(request).set_style(req.type, req.index, req.style)
+    await _ctrl(request).set_style(req.type, req.index, req.style, req.params)
     return Response(status_code=202)
 
 
