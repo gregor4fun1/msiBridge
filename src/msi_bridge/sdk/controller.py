@@ -21,8 +21,8 @@ from msi_bridge.errors import (
     MLAPI_NOT_SUPPORTED,
     MLAPIStatusError,
 )
-from msi_bridge.models import LedAreaInfo, LedAreaState, RGB
-from msi_bridge.sdk import subparams
+from msi_bridge.models import AllSyncState, LedAreaInfo, LedAreaState, RGB
+from msi_bridge.sdk import allsync, subparams
 from msi_bridge.sdk.registry_backend import AreaWrite, RegistryBackend
 from msi_bridge.sdk.support_db import PerAreaSpec
 
@@ -175,6 +175,53 @@ class MysticLightController:
                                 colors: list[tuple[int, int, int]]) -> None:
         raise MLAPIStatusError(MLAPI_NOT_SUPPORTED, function="set_per_led_frame",
                                message="per-LED frames are a Phase 3 feature")
+
+    # ---- All-Sync ----
+    def _validate_allsync(self, device_ids: list[str], mode: str,
+                          params: dict | None) -> None:
+        m = allsync.MODE_BY_NAME.get(mode)
+        if m is None:
+            raise MLAPIStatusError(
+                MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                message=f"unknown All-Sync mode {mode!r}; "
+                        f"supported: {[x.name for x in allsync.MODES]}")
+        known = {s.type for s in self._areas}
+        for did in device_ids:
+            if did not in known:
+                raise MLAPIStatusError(
+                    MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                    message=f"unknown device {did!r}; known: {sorted(known)}")
+        # Reject params that the mode doesn't accept (e.g. cpu_temp on Steady, or
+        # any param on a no-param mode like Off/Wave/ColorCycle) -> 422.
+        allowed = {m.param} if m.param is not None else set()
+        for key in (params or {}):
+            if key not in allowed:
+                raise MLAPIStatusError(
+                    MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                    message=f"param {key!r} not accepted by mode {mode!r}; "
+                            f"accepted: {sorted(allowed)}")
+        if m.param is not None:
+            value = (params or {}).get(m.param, allsync.param_default(m.param))
+            try:
+                allsync.encode_param(m.param, value)   # validate shape/range
+            except allsync.AllSyncParamError as e:
+                raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT,
+                                       function="set_allsync", message=str(e)) from e
+
+    async def set_allsync(self, device_ids: list[str], mode: str,
+                          params: dict | None) -> None:
+        self._require_initialized("set_allsync")
+        self._validate_allsync(device_ids, mode, params)
+        await self._call(self._backend.set_allsync, device_ids, mode, params)
+
+    async def get_allsync(self) -> AllSyncState:
+        self._require_initialized("get_allsync")
+        state = await self._call(self._backend.read_allsync)
+        return AllSyncState(**state)
+
+    async def disable_allsync(self) -> None:
+        self._require_initialized("disable_allsync")
+        await self._call(self._backend.disable_allsync)
 
     async def apply_bulk(self, items: list[dict]) -> list[dict]:
         """Validate every item, then apply atomically (one trigger). Returns a

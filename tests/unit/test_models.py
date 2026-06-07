@@ -142,3 +142,20 @@ def test_area_info_has_param_discovery_fields():
     )
     assert info.params_by_mode == {}
     assert info.current_params is None
+
+
+def test_allsync_models():
+    from msi_bridge.models import AllSyncState, SetAllSyncRequest
+    st = AllSyncState(devices=["MSI_MB", "MSI_DRAM"], mode="Breath",
+                      params={"color": [255, 0, 255]})
+    assert st.devices == ["MSI_MB", "MSI_DRAM"]
+    req = SetAllSyncRequest(devices=["MSI_MB"], mode="Steady",
+                            params={"color": [1, 2, 3]})
+    assert req.mode == "Steady" and req.params == {"color": [1, 2, 3]}
+    # params optional (Off/Wave/ColorCycle take none)
+    assert SetAllSyncRequest(devices=["MSI_MB"], mode="Off").params is None
+    # at least one device required
+    import pytest
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        SetAllSyncRequest(devices=[], mode="Off")

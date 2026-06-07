@@ -77,19 +77,16 @@ def test_set_area_patches_rgb_and_triggers_once():
     assert reg.count("set", "SettingData") == 1
 
 
-def test_all_sync_active_is_rejected_without_writing():
-    # MSI Center's "All Sync" page (CurrentPartPage == "ALL") overrides per-area
-    # control; the backend must refuse clearly instead of writing into the void.
+def test_all_sync_no_longer_uses_currentpartpage(monkeypatch):
+    # CurrentPartPage is UI-only; per-area control no longer keys off it.
+    # With nothing in AllSyncChan, a write proceeds even if CurrentPartPage=="ALL".
     reg = FakeRegistry(setting_data=BLOB)
     reg.simulate_external_write("CurrentPartPage", "ALL")
+    reg.simulate_ledkeeper_ack(after_reads=1)
     be = make_backend(reg)
     be.initialize()
-    with pytest.raises(MLAPIStatusError) as ei:
-        be.set_area(be.discovered_areas[0], mode_index=7, r=0, g=255, b=0)
-    assert ei.value.code == -103          # MLAPI_NOT_SUPPORTED -> HTTP 409
-    assert "All Sync" in ei.value.message
-    assert reg.count("set", "SettingData") == 0
-    assert reg.count("set", "ML_UI_Apply") == 0
+    be.set_area(be.discovered_areas[0], mode_index=7, r=0, g=255, b=0)
+    assert "PCH,T,7,0,255,0" in reg._values["SettingData"]
 
 
 def test_identical_write_is_a_noop_without_trigger():

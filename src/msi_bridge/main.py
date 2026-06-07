@@ -35,6 +35,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             dat = Path(settings.msi_dat_path) if settings.msi_dat_path else None
             return MysticLightController(
                 wait_timeout_s=settings.msi_wait_timeout_s, dat_path=dat,
+                auto_free_allsync=settings.msi_auto_free_allsync,
             )
 
     @asynccontextmanager
@@ -112,12 +113,14 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             content={"recovered": ok, "attempts": ctrl._recovery_attempts},
         )
 
+    from msi_bridge.api.allsync import router as allsync_router
     from msi_bridge.api.devices import router as devices_router
     from msi_bridge.api.led import router as led_router
     from msi_bridge.api.ws import router as ws_router
 
     app.include_router(devices_router)
     app.include_router(led_router, prefix="/led")
+    app.include_router(allsync_router, prefix="/led")
     app.include_router(ws_router)
 
     _web_dir = pathlib.Path(__file__).parent.parent.parent / "web"

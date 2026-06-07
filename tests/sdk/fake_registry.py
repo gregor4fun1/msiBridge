@@ -26,6 +26,8 @@ class FakeRegistry:
             if (self._reads_since_trigger >= self._ack_after
                     or self._trigger_writes >= self._ack_after_triggers):
                 self._values["ML_UI_Apply"] = "False"
+        if name == "StartAllSync" and self._values.get("StartAllSync") == "1":
+            self._values["StartAllSync"] = ""   # daemon self-clears on its event
         return self._values.get(name)
 
     def set_value(self, name: str, value: str) -> None:

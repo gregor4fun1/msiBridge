@@ -132,3 +132,18 @@ class FakeBackend:
 
     def read_param_state(self, specs) -> dict:
         return {s.key: subparams.decode_params(s, self._reg.get) for s in specs}
+
+    # ---- All-Sync ----
+    def set_allsync(self, device_ids, mode, params) -> None:
+        self.calls.append(("set_allsync", tuple(device_ids), mode, params))
+        self._allsync = {"devices": list(device_ids), "mode": mode, "params": params}
+
+    def leave_allsync(self, device_id) -> None:
+        self.calls.append(("leave_allsync", device_id))
+
+    def disable_allsync(self) -> None:
+        self.calls.append(("disable_allsync",))
+        self._allsync = {"devices": [], "mode": None, "params": None}
+
+    def read_allsync(self) -> dict:
+        return getattr(self, "_allsync", {"devices": [], "mode": None, "params": None})

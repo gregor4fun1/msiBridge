@@ -40,3 +40,8 @@ def test_msi_settings_env_override(monkeypatch, tmp_path):
     s = Settings()
     assert s.msi_wait_timeout_s == 5.0
     assert s.msi_dat_path == r"C:\tmp\x.dat"
+
+
+def test_auto_free_allsync_default_true():
+    from msi_bridge.config import Settings
+    assert Settings().msi_auto_free_allsync is True

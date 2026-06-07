@@ -18,12 +18,21 @@ from typing import Protocol
 
 from msi_bridge.errors import (
     MLAPI_DEVICE_NOT_FOUND,
+    MLAPI_INVALID_ARGUMENT,
     MLAPI_NOT_INITIALIZED,
     MLAPI_NOT_SUPPORTED,
     MLAPI_TIMEOUT,
     MLAPIStatusError,
 )
-from msi_bridge.sdk import settingdata, subparams
+from msi_bridge.sdk import allsync, settingdata, subparams
+from msi_bridge.sdk.ml3cfg import (
+    KernelMl3Cfg,
+    Ml3Cfg,
+    clear_all,
+    read_synced,
+    set_synced,
+    strip_device,
+)
 from msi_bridge.sdk.support_db import PerAreaSpec, SupportDb
 
 logger = logging.getLogger("msi_bridge.registry_backend")
@@ -130,7 +139,9 @@ class RegistryBackend:
                  dat_path: Path | None = None,
                  wait_timeout_s: float = 120.0,
                  backoff=DEFAULT_BACKOFF, sleep=time.sleep,
-                 ack_timeout_s: float = 5.0, reassert_every: int = 25) -> None:
+                 ack_timeout_s: float = 5.0, reassert_every: int = 25,
+                 ml3cfg: Ml3Cfg | None = None,
+                 auto_free_allsync: bool = True) -> None:
         self._env = env or WinRegEnvironment()
         self._db = support_db
         self._dat_path = dat_path
@@ -142,6 +153,8 @@ class RegistryBackend:
         # interval) so a trigger missed during an MSI Center sync window is
         # re-fired once LEDKeeper2 is free. 0 disables re-assertion.
         self._reassert_every = reassert_every
+        self._ml3 = ml3cfg or KernelMl3Cfg()
+        self._auto_free = auto_free_allsync
         self._areas: list[PerAreaSpec] = []
         self._initialized = False
         self._degraded = False
@@ -319,21 +332,44 @@ class RegistryBackend:
 
     def apply_bulk(self, writes: list[AreaWrite],
                    extra: dict[str, str] | None = None) -> None:
-        if self._env.read_value("CurrentPartPage") == "ALL":
-            # MSI Center's "All Sync" page is active: LEDKeeper2 drives every
-            # device from the synced colour and ignores the per-area
-            # SettingData entries we write. Refuse clearly instead of writing
-            # into the void. (Auto-leaving All Sync is fragile — Phase 3.)
-            raise MLAPIStatusError(
-                MLAPI_NOT_SUPPORTED, function="apply",
-                message="MSI Center 'All Sync' is active; per-area control is "
-                        "overridden. Disable All Sync in MSI Center to control "
-                        "areas individually.")
         blob = self._env.read_value("SettingData")
         if not blob:
             raise MLAPIStatusError(MLAPI_TIMEOUT, function="apply",
                                    message="SettingData unavailable; MSI Center not running?")
         entries = settingdata.parse(blob)
+        # Per-device All-Sync handling: a synced target device is freed first
+        # (auto-free, default on) or refused (auto-free off). Replaces the old
+        # page-wide CurrentPartPage=="ALL" refusal.
+        synced = self.synced_keys()
+        if synced:
+            to_free: list[allsync.SyncDevice] = []
+            free_keys: set[str] = set()
+            by_key = {d.key: d for d in allsync.build_sync_devices(entries)}
+            for w in writes:
+                try:
+                    entry = settingdata.find(entries, w.spec.device_class, w.spec.match_key)
+                except KeyError:
+                    continue
+                key = allsync.device_key_for_entry(entry)
+                if key in synced and key not in free_keys:
+                    if not self._auto_free:
+                        raise MLAPIStatusError(
+                            MLAPI_NOT_SUPPORTED, function="apply",
+                            message=f"device {w.spec.type} is in All Sync; "
+                                    "per-area control is overridden. Disable All "
+                                    "Sync or enable auto-free.")
+                    to_free.append(by_key[key])
+                    free_keys.add(key)
+            if to_free:
+                self._free_devices(to_free)
+                # Re-read after the reload so we patch the current blob.
+                blob = self._env.read_value("SettingData")
+                if not blob:
+                    raise MLAPIStatusError(
+                        MLAPI_TIMEOUT, function="apply",
+                        message="SettingData unavailable after All-Sync free; "
+                                "MSI Center not running?")
+                entries = settingdata.parse(blob)
         for w in writes:
             try:
                 entry = settingdata.find(entries, w.spec.device_class, w.spec.match_key)
@@ -345,9 +381,6 @@ class RegistryBackend:
         new_blob = settingdata.build(entries)
         changed = new_blob != blob
         if not changed and not extra:
-            # Nothing changed and no sub-param writes. LEDKeeper2 ignores an
-            # unchanged SettingData and never resets ML_UI_Apply (re-sending the
-            # same colour would hang), so treat it as an idempotent no-op.
             logger.info("apply: nothing changed; no-op")
             return
         self._write_and_trigger(new_blob if changed else None, extra)
@@ -375,3 +408,119 @@ class RegistryBackend:
         """Decode each area's current sub-param values from the registry."""
         return {spec.key: subparams.decode_params(spec, self._env.read_value)
                 for spec in specs}
+
+    # ---- All-Sync ----
+    def _read_entries(self) -> list[settingdata.DeviceEntry]:
+        blob = self._env.read_value("SettingData")
+        if not blob:
+            raise MLAPIStatusError(MLAPI_TIMEOUT, function="allsync",
+                                   message="SettingData unavailable; MSI Center not running?")
+        return settingdata.parse(blob)
+
+    def _devices_by_id(self) -> dict[str, allsync.SyncDevice]:
+        out: dict[str, allsync.SyncDevice] = {}
+        for d in allsync.build_sync_devices(self._read_entries()):
+            out.setdefault(d.type, d)   # first device of a type wins (rig: one each)
+        return out
+
+    def _poke_allsync_reload(self) -> None:
+        """Write StartAllSync=1 and wait for the daemon's WMI watcher to
+        consume it (self-clear to "")."""
+        try:
+            self._env.set_value("StartAllSync", "1")
+        except PermissionError as e:
+            raise MLAPIStatusError(
+                MLAPI_NOT_INITIALIZED, function="allsync",
+                message="registry write denied — the bridge must run as "
+                        "administrator.") from e
+        deadline = time.monotonic() + self._ack_timeout_s
+        while time.monotonic() < deadline:
+            if self._env.read_value("StartAllSync") != "1":
+                return
+            self._sleep(0.02)
+        # Not fatal: the daemon may simply be busy; the INI is already written.
+        logger.warning("StartAllSync not self-cleared within %ss", self._ack_timeout_s)
+
+    def synced_keys(self) -> set[str]:
+        return allsync.synced_keys(self._env.read_value("AllSyncChan") or "")
+
+    def read_allsync(self) -> dict:
+        chan = self._env.read_value("AllSyncChan") or ""
+        keys = allsync.synced_keys(chan)
+        devices = [d.type for d in allsync.build_sync_devices(self._read_entries())
+                   if d.key in keys]
+        section, rgb = read_synced(self._ml3)
+        mode = next((m.name for m in allsync.MODES if m.section == section), None)
+        params = None
+        if mode is not None:
+            kind = allsync.params_for(mode)
+            if kind is not None:
+                params = {kind: allsync.decode_param(kind, rgb, self._env.read_value)}
+        return {"devices": devices, "mode": mode, "params": params}
+
+    def set_allsync(self, device_ids: list[str], mode: str,
+                    params: dict | None) -> None:
+        # Mode/device validation is also done in the controller (so it applies
+        # with any backend); repeated here as backend-level defense. Both map to
+        # MLAPI_INVALID_ARGUMENT -> HTTP 422 (per the spec error table).
+        m = allsync.MODE_BY_NAME.get(mode)
+        if m is None:
+            raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                                   message=f"unknown All-Sync mode {mode!r}; "
+                                           f"supported: {[x.name for x in allsync.MODES]}")
+        by_id = self._devices_by_id()
+        chosen: list[allsync.SyncDevice] = []
+        for did in device_ids:
+            dev = by_id.get(did)
+            if dev is None:
+                raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                                       message=f"unknown device {did!r}; "
+                                               f"known: {sorted(by_id)}")
+            chosen.append(dev)
+        # encode the mode's param (default if absent)
+        ml3_rgb = None
+        reg_writes: dict[str, str] = {}
+        if m.param is not None:
+            value = (params or {}).get(m.param, allsync.param_default(m.param))
+            try:
+                ml3_rgb, reg_writes = allsync.encode_param(m.param, value)
+            except allsync.AllSyncParamError as e:
+                raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                                       message=str(e)) from e
+        # registry: AllSyncChan, SyncMode, SyncStatus, style index, param regs
+        self._env.set_value("AllSyncChan", allsync.build_chan(chosen))
+        self._env.set_value("SyncMode", "1")
+        self._env.set_value("SyncStatus", allsync.sync_status(chosen))
+        self._env.set_value("CurrentAllSyncStyleIndex", str(m.index))
+        for name, val in reg_writes.items():
+            self._env.set_value(name, val)
+        # ML3.cfg: device tokens + colour into the mode's section
+        tokens = [allsync.ml3_token(d) for d in chosen]
+        set_synced(self._ml3, m.section, tokens, ml3_rgb)
+        self._poke_allsync_reload()
+
+    def leave_allsync(self, device_id: str) -> None:
+        by_id = self._devices_by_id()
+        dev = by_id.get(device_id)
+        if dev is None:
+            raise MLAPIStatusError(MLAPI_DEVICE_NOT_FOUND, function="leave_allsync",
+                                   message=f"unknown device {device_id!r}")
+        self._free_devices([dev])
+
+    def _free_devices(self, devices: list[allsync.SyncDevice]) -> None:
+        """Remove devices from AllSyncChan + ML3.cfg lists + reload (auto-free)."""
+        keys = {d.key for d in devices}
+        chan = self._env.read_value("AllSyncChan") or ""
+        segs = allsync.remove_keys(allsync.parse_chan(chan), keys)
+        self._env.set_value("AllSyncChan", allsync.render_chan(segs))
+        for d in devices:
+            strip_device(self._ml3, allsync.ml3_token(d))
+        if not allsync.synced_keys(allsync.render_chan(segs)):
+            self._env.set_value("SyncMode", "3")
+        self._poke_allsync_reload()
+
+    def disable_allsync(self) -> None:
+        self._env.set_value("AllSyncChan", allsync.ABL_SEGMENT + ",")
+        self._env.set_value("SyncMode", "3")
+        clear_all(self._ml3)   # every daemon-readable section, canonical list
+        self._poke_allsync_reload()

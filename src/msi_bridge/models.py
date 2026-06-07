@@ -99,3 +99,15 @@ class ErrorResponse(BaseModel):
     mlapi_code: int
     message: str
     function: str
+
+
+class AllSyncState(BaseModel):
+    devices: list[str] = []
+    mode: str | None = None
+    params: dict | None = None
+
+
+class SetAllSyncRequest(BaseModel):
+    devices: list[str] = Field(min_length=1)
+    mode: str = Field(min_length=1)
+    params: dict | None = None
