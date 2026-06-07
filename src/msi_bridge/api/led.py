@@ -28,26 +28,26 @@ async def post_apply(req: ApplyRequest, request: Request):
     failures = await _ctrl(request).apply_bulk(items)
     if failures:
         return JSONResponse(status_code=422, content={"failures": failures})
-    return Response(status_code=204)
+    return Response(status_code=202)
 
 
-@router.post("/color", status_code=204)
+@router.post("/color", status_code=202)
 async def post_color(req: SetColorRequest, request: Request):
     logger.info("POST /led/color -> %s[%d] rgb=(%d,%d,%d)",
                 req.type, req.index, req.r, req.g, req.b)
     await _ctrl(request).set_color(req.type, req.index, req.r, req.g, req.b)
-    return Response(status_code=204)
+    return Response(status_code=202)
 
 
-@router.post("/style", status_code=204)
+@router.post("/style", status_code=202)
 async def post_style(req: SetStyleRequest, request: Request):
     logger.info("POST /led/style -> %s[%d] style=%r",
                 req.type, req.index, req.style)
     await _ctrl(request).set_style(req.type, req.index, req.style)
-    return Response(status_code=204)
+    return Response(status_code=202)
 
 
-@router.post("/brightness", status_code=204)
+@router.post("/brightness", status_code=202)
 async def post_brightness(req: SetBrightnessRequest, request: Request):
     logger.info("POST /led/brightness -> %s[%d] level=%d",
                 req.type, req.index, req.level)
@@ -74,10 +74,10 @@ async def post_brightness(req: SetBrightnessRequest, request: Request):
             "msg": f"level {req.level} exceeds max_bright={area.max_bright}",
         }])
     await ctrl.set_brightness(req.type, req.index, req.level)
-    return Response(status_code=204)
+    return Response(status_code=202)
 
 
-@router.post("/speed", status_code=204)
+@router.post("/speed", status_code=202)
 async def post_speed(req: SetSpeedRequest, request: Request):
     logger.info("POST /led/speed -> %s[%d] speed=%d",
                 req.type, req.index, req.speed)
@@ -104,4 +104,4 @@ async def post_speed(req: SetSpeedRequest, request: Request):
             "msg": f"speed {req.speed} exceeds max_speed={area.max_speed}",
         }])
     await ctrl.set_speed(req.type, req.index, req.speed)
-    return Response(status_code=204)
+    return Response(status_code=202)

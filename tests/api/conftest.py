@@ -23,3 +23,15 @@ def app_with_fake(monkeypatch, fake_backend):
 def client(app_with_fake):
     with TestClient(app_with_fake) as c:
         yield c
+
+
+def wait_for(predicate, timeout: float = 2.0, interval: float = 0.02):
+    """Poll predicate() until truthy or timeout (the pacer applies async)."""
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        value = predicate()
+        if value:
+            return value
+        time.sleep(interval)
+    return predicate()

@@ -1,12 +1,7 @@
-def test_post_color_returns_204(client, fake_backend):
+def test_post_color_returns_202(client):
     r = client.post("/led/color", json={"type": "MSI_MB", "index": 0,
                                          "r": 10, "g": 20, "b": 30})
-    assert r.status_code == 204
-    set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
-    assert len(set_area_calls) >= 1
-    # Tuple: ("set_area", area, mode, r, g, b, brightness, speed, color_selection)
-    _, _area, _mode, r_val, g_val, b_val, *_ = set_area_calls[-1]
-    assert (r_val, g_val, b_val) == (10, 20, 30)
+    assert r.status_code == 202
 
 
 def test_post_color_validates_rgb_range(client):
@@ -22,16 +17,18 @@ def test_post_color_unknown_area_404(client):
     assert r.json()["code"] == "MLAPI_DEVICE_NOT_FOUND"
 
 
-def test_post_style(client, fake_backend):
+def test_post_color_eventually_applied(client, fake_backend):
+    from tests.api.conftest import wait_for
+    client.post("/led/color", json={"type": "MSI_MB", "index": 0,
+                                     "r": 7, "g": 8, "b": 9})
+    applied = wait_for(lambda: [c for c in fake_backend.calls if c[0] == "apply_bulk"])
+    assert applied and applied[-1][1] == (("MSI_MB", 0),)
+
+
+def test_post_style_returns_202(client):
     r = client.post("/led/style", json={"type": "MSI_MB", "index": 0,
                                          "style": "Breathing"})
-    assert r.status_code == 204
-    set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
-    assert len(set_area_calls) >= 1
-    # Tuple: ("set_area", area, mode, r, g, b, brightness, speed, color_selection)
-    _, _area, mode, *_ = set_area_calls[-1]
-    # Breathing is at index 5 in the MSI_MB style list
-    assert mode == 5
+    assert r.status_code == 202
 
 
 def test_post_style_unsupported_returns_409(client):

@@ -34,6 +34,8 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             from pathlib import Path
             dat = Path(settings.msi_dat_path) if settings.msi_dat_path else None
             return MysticLightController(
+                sync_timeout_s=settings.msi_sync_timeout_s,
+                poll_interval_s=settings.pacer_poll_interval_s,
                 wait_timeout_s=settings.msi_wait_timeout_s, dat_path=dat,
             )
 
@@ -44,11 +46,13 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
         app.state.controller = ctrl
         from msi_bridge.api.ws import WsBroadcaster
         app.state.broadcaster = WsBroadcaster()
-        task = asyncio.create_task(app.state.broadcaster.run_forever(ctrl))
+        bcast_task = asyncio.create_task(app.state.broadcaster.run_forever(ctrl))
+        pacer_task = asyncio.create_task(ctrl.run_pacer())
         try:
             yield
         finally:
-            task.cancel()
+            bcast_task.cancel()
+            pacer_task.cancel()
             await ctrl.release()
 
     app = FastAPI(title="MSI Mystic Light Bridge", lifespan=lifespan)
@@ -86,13 +90,12 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
     async def healthz(request: Request):
         ctrl: MysticLightController = request.app.state.controller
         if ctrl.initialized:
-            return HealthResponse(status="ok", sdk_initialized=True, areas=len(ctrl.areas))
-        return HealthResponse(
-            status="degraded",
-            sdk_initialized=False,
-            areas=0,
-            error=ctrl.init_error,
-        )
+            return HealthResponse(status="ok", sdk_initialized=True,
+                                  areas=len(ctrl.areas), pending=ctrl.pending,
+                                  last_apply=ctrl.last_apply)
+        return HealthResponse(status="degraded", sdk_initialized=False, areas=0,
+                              error=ctrl.init_error, pending=ctrl.pending,
+                              last_apply=ctrl.last_apply)
 
     @app.post("/recover")
     async def recover(request: Request):

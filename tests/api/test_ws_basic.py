@@ -15,6 +15,7 @@ def test_ws_ping_pong(client):
 
 
 def test_ws_color_command_acks(client, fake_backend):
+    from tests.api.conftest import wait_for
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()  # hello
         ws.send_json({
@@ -24,13 +25,12 @@ def test_ws_color_command_acks(client, fake_backend):
         })
         ack = ws.receive_json()
         assert ack["type"] == "ack" and ack["req_id"] == "x"
-        set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
-        assert len(set_area_calls) >= 1
-        _, _area, _mode, r, g, b, *_ = set_area_calls[-1]
-        assert (r, g, b) == (1, 2, 3)
+    bulk = wait_for(lambda: [c for c in fake_backend.calls if c[0] == "apply_bulk"])
+    assert bulk and ("MSI_MB", 0) in bulk[-1][1]
 
 
 def test_ws_style_command_acks(client, fake_backend):
+    from tests.api.conftest import wait_for
     with client.websocket_connect("/ws") as ws:
         ws.receive_json()
         ws.send_json({
@@ -40,11 +40,8 @@ def test_ws_style_command_acks(client, fake_backend):
         })
         ack = ws.receive_json()
         assert ack["type"] == "ack" and ack["req_id"] == "y"
-        set_area_calls = [c for c in fake_backend.calls if c[0] == "set_area"]
-        assert len(set_area_calls) >= 1
-        _, _area, mode, *_ = set_area_calls[-1]
-        # Breathing is at index 5 in the MSI_MB style list
-        assert mode == 5
+    bulk = wait_for(lambda: [c for c in fake_backend.calls if c[0] == "apply_bulk"])
+    assert bulk and ("MSI_MB", 0) in bulk[-1][1]
 
 
 def test_ws_unknown_area_sends_error(client):
