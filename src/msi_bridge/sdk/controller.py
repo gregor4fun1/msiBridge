@@ -22,6 +22,7 @@ from msi_bridge.errors import (
     MLAPIStatusError,
 )
 from msi_bridge.models import LedAreaInfo, LedAreaState, RGB
+from msi_bridge.sdk import subparams
 from msi_bridge.sdk.registry_backend import AreaWrite, RegistryBackend
 from msi_bridge.sdk.support_db import PerAreaSpec
 
@@ -70,9 +71,12 @@ class MysticLightController:
     def pending(self) -> int:
         return len(self._desired)
 
-    def _enqueue(self, key: tuple[str, int], **fields: Any) -> None:
+    def _enqueue(self, key: tuple[str, int], *, params: dict | None = None,
+                 **fields: Any) -> None:
         cur = self._desired.setdefault(key, {})
         cur.update({k: v for k, v in fields.items() if v is not None})
+        if params:
+            cur.setdefault("_params", {}).update(params)
         self._pacer_event.set()
 
     def _build_write(self, key: tuple[str, int], fields: dict) -> AreaWrite:
@@ -136,11 +140,20 @@ class MysticLightController:
                                    message=f"area {type_}[{index}] has no static colour mode")
         self._enqueue(spec.key, mode_index=static, r=r, g=g, b=b)
 
-    async def set_style(self, type_: str, index: int, style: str) -> None:
+    async def set_style(self, type_: str, index: int, style: str,
+                        params: dict | None = None) -> None:
         self._require_initialized("set_style")
         spec = self._resolve(type_, index, "set_style")
         idx = self._mode_index(spec, style, "set_style")
-        self._enqueue(spec.key, mode_index=idx)
+        param_writes = None
+        if params:
+            style_id = spec.supported_mode_ids[idx]
+            try:
+                param_writes = subparams.encode_params(spec, style_id, params)
+            except subparams.ParamError as e:
+                raise MLAPIStatusError(MLAPI_INVALID_ARGUMENT, function="set_style",
+                                       message=str(e)) from e
+        self._enqueue(spec.key, mode_index=idx, params=param_writes)
 
     async def set_brightness(self, type_: str, index: int, level: int) -> None:
         self._require_initialized("set_brightness")
@@ -170,6 +183,7 @@ class MysticLightController:
         self._require_initialized("apply_bulk")
         failures: list[dict] = []
         writes: list[AreaWrite] = []
+        accepted_params: list[dict | None] = []
         for i, item in enumerate(items):
             type_, index = item.get("type"), item.get("index")
             spec = self._area_index.get((type_, index))
@@ -200,13 +214,28 @@ class MysticLightController:
                 failures.append({"index": i, "code": "SPEED_RANGE",
                                  "message": f"speed {sp} out of 0..{spec.max_speed}"})
                 continue
+            param_writes = None
+            params = item.get("params")
+            if params:
+                if mode_index is None:
+                    failures.append({"index": i, "code": "PARAMS_NEED_MODE",
+                                     "message": "params require 'mode' in the same item"})
+                    continue
+                style_id = spec.supported_mode_ids[mode_index]
+                try:
+                    param_writes = subparams.encode_params(spec, style_id, params)
+                except subparams.ParamError as e:
+                    failures.append({"index": i, "code": "PARAM_INVALID",
+                                     "message": str(e)})
+                    continue
             writes.append(AreaWrite(spec, mode_index=mode_index, r=r, g=g, b=b,
                                     brightness=br, speed=sp))
+            accepted_params.append(param_writes)
         if failures:
             return failures
-        for w in writes:
+        for w, pw in zip(writes, accepted_params):
             self._enqueue(w.spec.key, mode_index=w.mode_index, r=w.r, g=w.g, b=w.b,
-                          brightness=w.brightness, speed=w.speed)
+                          brightness=w.brightness, speed=w.speed, params=pw)
         return []
 
     # ---- pacer ----
@@ -223,10 +252,15 @@ class MysticLightController:
                 return
             snapshot = dict(self._desired)
             self._desired.clear()
-            writes = [self._build_write(k, f) for k, f in snapshot.items()
-                      if k in self._area_index]
+            writes = []
+            extra: dict[str, str] = {}
+            for k, f in snapshot.items():
+                if k not in self._area_index:
+                    continue
+                writes.append(self._build_write(k, f))
+                extra.update(f.get("_params", {}))
             try:
-                await self._call(self._backend.apply_bulk, writes)
+                await self._call(self._backend.apply_bulk, writes, extra)
                 self._last_apply = {"ok": True, "error": None,
                                     "at": time.time(), "areas": len(writes)}
             except Exception as e:  # never let an apply error kill the pacer
@@ -253,6 +287,7 @@ class MysticLightController:
             return []
         async with self._lock:
             snap = await self._call(self._backend.live_state_snapshot)
+            param_state = await self._call(self._backend.read_param_state, self._areas)
         by_key = {(la.type, la.index): la for la in snap}
         out: list[LedAreaInfo] = []
         for spec in self._areas:
@@ -273,6 +308,8 @@ class MysticLightController:
                 color=RGB(r=la.r, g=la.g, b=la.b) if la else None,
                 brightness=la.brightness if la else None,
                 speed=la.speed if la else None,
+                params_by_mode=subparams.params_by_mode(spec),
+                current_params=param_state.get(spec.key),
             ))
         return out
 
