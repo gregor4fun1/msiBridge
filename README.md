@@ -85,6 +85,28 @@ The installer opens the configured TCP port on the Private firewall profile.
   under rapid input). The live LED state is `GET /devices`; the last apply's
   result is in `GET /healthz` (`last_apply`, `pending`).
 
+### All-Sync (cross-device colour sync)
+
+Mirror MSI Center's "All Sync" page over HTTP.
+
+- `GET /led/allsync` → `{devices, mode, params}` — the current synced set + mode + its param.
+- `POST /led/allsync` `{devices:[...], mode, params}` → `202`. `devices` are device ids
+  (`MSI_MB`, `MSI_VGA`, `MSI_DRAM`). `mode` ∈ Off, Wave, Steady, Breath, CPUTemp, Flashing,
+  ColorCycle, Music. `params` is the mode's parameter:
+  `{"color":[r,g,b]}` (Steady/Breath/Flashing), `{"cpu_temp":{colors:[3×rgb],thresholds:[3]}}`
+  (CPUTemp), `{"music":{rainbow:bool, colors:[4×rgb], toggles:[4×bool]}}` (Music); omit for
+  Off/Wave/ColorCycle. All-Sync has no speed/brightness/direction.
+- `DELETE /led/allsync` → `202` — disable All-Sync.
+
+**Auto-free (default on):** a per-area write (`/led/color`, `/led/style`, …) to a device that
+is currently synced automatically removes just that device from the sync, then applies — other
+devices stay synced. Disable with `MSI_BRIDGE_MSI_AUTO_FREE_ALLSYNC=false` (then a synced
+target returns `409`).
+
+**Caveats:** the MSI Center **UI must not be open** alongside the bridge (it overwrites
+`ML3.cfg`); LEDKeeper2 / background services must be running; admin required. Riot Vanguard:
+no expected conflict (userland registry + file writes only).
+
 ## Verified hardware
 
 - **MS-7D93** (MSI Z790 GAMING PRO WIFI) + **RTX 4070 Ti Gaming X Trio** +
