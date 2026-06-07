@@ -188,3 +188,34 @@ def test_live_snapshot_reflects_external_write():
     snap = {(a.type, a.index): a for a in be.live_state_snapshot()}
     pch = snap[("MSI_MB", 0)]
     assert (pch.r, pch.g, pch.b) == (0, 0, 255)
+
+
+def test_apply_bulk_writes_extra_and_one_trigger():
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_ledkeeper_ack()
+    be = make_backend(reg)
+    be.initialize()
+    spec = be.discovered_areas[0]
+    be.apply_bulk([AreaWrite(spec, mode_index=1)], extra={"VGA DIRECTION": "1"})
+    assert reg._values["VGA DIRECTION"] == "1"
+    assert reg.count("set", "ML_UI_Apply") == 1        # exactly one trigger
+
+
+def test_apply_bulk_param_only_triggers_despite_unchanged_settingdata():
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_ledkeeper_ack()
+    be = make_backend(reg)
+    be.initialize()
+    spec = be.discovered_areas[0]
+    be.apply_bulk([AreaWrite(spec)], extra={"MultiColorsM": "1,2,3"})
+    assert reg._values["MultiColorsM"] == "1,2,3"
+    assert reg.count("set", "ML_UI_Apply") == 1
+
+
+def test_apply_bulk_true_noop_when_nothing_changed():
+    reg = FakeRegistry(setting_data=BLOB)
+    be = make_backend(reg)
+    be.initialize()
+    spec = be.discovered_areas[0]
+    be.apply_bulk([AreaWrite(spec)], extra=None)
+    assert reg.count("set", "ML_UI_Apply") == 0        # no-op

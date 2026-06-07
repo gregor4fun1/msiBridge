@@ -23,7 +23,7 @@ from msi_bridge.errors import (
     MLAPI_TIMEOUT,
     MLAPIStatusError,
 )
-from msi_bridge.sdk import settingdata
+from msi_bridge.sdk import settingdata, subparams
 from msi_bridge.sdk.support_db import PerAreaSpec, SupportDb
 
 logger = logging.getLogger("msi_bridge.registry_backend")
@@ -277,9 +277,13 @@ class RegistryBackend:
             entry.set_speed(w_speed)
         entry.validate()
 
-    def _write_and_trigger(self, blob: str) -> None:
+    def _write_and_trigger(self, blob: str | None,
+                           extra: dict[str, str] | None = None) -> None:
         try:
-            self._env.set_value("SettingData", blob)
+            for name, value in (extra or {}).items():
+                self._env.set_value(name, value)
+            if blob is not None:
+                self._env.set_value("SettingData", blob)
             self._env.set_value("ML_UI_Apply", "True")
         except PermissionError as e:
             raise MLAPIStatusError(
@@ -313,7 +317,8 @@ class RegistryBackend:
                  b=None, brightness=None, speed=None) -> None:
         self.apply_bulk([AreaWrite(spec, mode_index, r, g, b, brightness, speed)])
 
-    def apply_bulk(self, writes: list[AreaWrite]) -> None:
+    def apply_bulk(self, writes: list[AreaWrite],
+                   extra: dict[str, str] | None = None) -> None:
         if self._env.read_value("CurrentPartPage") == "ALL":
             # MSI Center's "All Sync" page is active: LEDKeeper2 drives every
             # device from the synced colour and ignores the per-area
@@ -338,14 +343,14 @@ class RegistryBackend:
             self._patch_entry(entry, w.mode_index, w.r, w.g, w.b,
                               w.brightness, w.speed)
         new_blob = settingdata.build(entries)
-        if new_blob == blob:
-            # Nothing changed. LEDKeeper2 ignores an unchanged SettingData and
-            # never resets ML_UI_Apply (re-sending the same colour would hang),
-            # so treat it as an idempotent no-op — the hardware is already in
-            # the requested state.
-            logger.info("apply: SettingData unchanged; nothing to apply (no-op)")
+        changed = new_blob != blob
+        if not changed and not extra:
+            # Nothing changed and no sub-param writes. LEDKeeper2 ignores an
+            # unchanged SettingData and never resets ML_UI_Apply (re-sending the
+            # same colour would hang), so treat it as an idempotent no-op.
+            logger.info("apply: nothing changed; no-op")
             return
-        self._write_and_trigger(new_blob)
+        self._write_and_trigger(new_blob if changed else None, extra)
 
     # ---- reads ----
     def live_state_snapshot(self) -> list[LiveArea]:
@@ -365,3 +370,8 @@ class RegistryBackend:
                 speed=entry.speed, brightness=entry.brightness,
             ))
         return out
+
+    def read_param_state(self, specs: list[PerAreaSpec]) -> dict[tuple[str, int], dict]:
+        """Decode each area's current sub-param values from the registry."""
+        return {spec.key: subparams.decode_params(spec, self._env.read_value)
+                for spec in specs}
