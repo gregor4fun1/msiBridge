@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Callable
 
 import pathlib
@@ -53,6 +53,9 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
         finally:
             bcast_task.cancel()
             pacer_task.cancel()
+            for t in (bcast_task, pacer_task):
+                with suppress(asyncio.CancelledError):
+                    await t
             await ctrl.release()
 
     app = FastAPI(title="MSI Mystic Light Bridge", lifespan=lifespan)
