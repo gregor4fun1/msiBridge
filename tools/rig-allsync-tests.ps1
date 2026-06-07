@@ -43,6 +43,14 @@ function Reset-AllSync {
     Show-AllSyncState
 }
 
+function Set-AreaColor([string]$type, [int]$index, [int]$r, [int]$g, [int]$b) {
+    $body = @{ type = $type; index = $index; r = $r; g = $g; b = $b } | ConvertTo-Json -Compress
+    Write-Host ">> POST /led/color $body" -ForegroundColor Yellow
+    Invoke-RestMethod "$Base/led/color" -Method Post -ContentType 'application/json' -Body $body
+    Start-Sleep -Seconds 2
+    Show-AllSyncState
+}
+
 # ---- preflight -------------------------------------------------------------
 
 function Preflight {
@@ -115,6 +123,34 @@ function Gate6 {
     Write-Host "Expect: AllSyncChan has NO 'MS-7D93_1' but still has VGA + DRAM segments." -ForegroundColor Magenta
 }
 
+# ---- Auto-free walk: normal per-area writes while All-Sync is ON -----------
+# Confirms the design intent: /led/color (and /led/style, /led/brightness,
+# /led/speed — same apply_bulk path) "just work" while synced; only the targeted
+# device leaves the sync, the others stay synced (partial sync).
+# PASS each step: the written device shows the new colour; the still-synced
+# devices keep the synced colour; AllSyncChan loses exactly the written device's
+# segment and keeps the rest; after the last device, only ABLdevice remains and
+# SyncMode flips to 3.
+function Test-AutoFree {
+    Write-Host "=== Auto-free: write normally while All-Sync is ON ===" -ForegroundColor Green
+    Post-AllSync '{"devices":["MSI_MB","MSI_VGA","MSI_DRAM"],"mode":"Steady","params":{"color":[255,0,255]}}'
+    Read-Host "all 3 magenta? ENTER -> GREEN to GPU (MSI_VGA[0])"
+    Set-AreaColor MSI_VGA 0 0 255 0
+    Write-Host "Expect: GPU green; MB+RAM still magenta; AllSyncChan dropped the VGA (10DE...) segment." -ForegroundColor Magenta
+
+    Read-Host "ok? ENTER -> BLUE to RAM (MSI_DRAM[0])"
+    Set-AreaColor MSI_DRAM 0 0 0 255
+    Write-Host "Expect: RAM blue; MB still magenta; AllSyncChan dropped DRAM, kept MB." -ForegroundColor Magenta
+
+    Read-Host "ok? ENTER -> CYAN to MB area 0 (PCH)"
+    Set-AreaColor MSI_MB 0 0 255 255
+    Write-Host "Expect: PCH cyan; AllSyncChan = only ABLdevice; SyncMode=3 (nothing synced)." -ForegroundColor Magenta
+
+    Read-Host "ok? ENTER -> YELLOW to MB area 2 (JRGB1), now fully un-synced (plain write)"
+    Set-AreaColor MSI_MB 2 255 255 0
+    Write-Host "Expect: a normal per-area write, no All-Sync involvement." -ForegroundColor Magenta
+}
+
 # ---- Gate 7: CPUTemp + Music params ----------------------------------------
 function Gate7 {
     Write-Host "=== Gate 7a: CPUTemp bands (green/blue/red @ 50/70/90) ===" -ForegroundColor Green
@@ -154,4 +190,4 @@ function Gate-Errors {
     }
 }
 
-Write-Host "Loaded. Run: Preflight ; Gate1 ; Gate2 ; Gate3 ; Gate4 ; Gate6 ; Gate7 ; Gate-Errors ; Reset-AllSync" -ForegroundColor Green
+Write-Host "Loaded. Run: Preflight ; Gate1 ; Gate2 ; Gate3 ; Gate4 ; Gate6 ; Test-AutoFree ; Gate7 ; Gate-Errors ; Reset-AllSync" -ForegroundColor Green
