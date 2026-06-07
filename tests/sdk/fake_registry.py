@@ -15,6 +15,7 @@ class FakeRegistry:
         self._reads_since_trigger: int = 0
         self._ack_after_triggers: int = 10 ** 9   # ack once "True" written N times
         self._trigger_writes: int = 0
+        self._write_denied = False
         self.call_log: list[tuple[str, str]] = []   # ("set", name) / ("read", name)
 
     # ---- RegistryEnvironment protocol ----
@@ -28,6 +29,8 @@ class FakeRegistry:
         return self._values.get(name)
 
     def set_value(self, name: str, value: str) -> None:
+        if self._write_denied:
+            raise PermissionError(13, "Access is denied")
         self.call_log.append(("set", name))
         self._values[name] = value
         if name == "ML_UI_Apply" and value == "True":
@@ -59,6 +62,10 @@ class FakeRegistry:
     def simulate_external_write(self, name: str, value: str) -> None:
         """An external actor (MSI Center UI) changes a value out from under us."""
         self._values[name] = value
+
+    def simulate_write_denied(self) -> None:
+        """set_value raises PermissionError, as a non-elevated HKLM write does."""
+        self._write_denied = True
 
     def count(self, action: str, name: str) -> int:
         return sum(1 for a, n in self.call_log if a == action and n == name)

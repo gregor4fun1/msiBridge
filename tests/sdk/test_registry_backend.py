@@ -153,6 +153,18 @@ def test_apply_bulk_one_read_one_write_one_trigger():
     assert "M01,MS-7D93_1,Audio Line,T,7,4,5,6,F,2,5" in blob
 
 
+def test_write_denied_gives_clear_admin_hint():
+    # A non-elevated HKLM write raises PermissionError; the backend must turn
+    # that into a clear "run as administrator" message, not a raw OSError.
+    reg = FakeRegistry(setting_data=BLOB)
+    reg.simulate_write_denied()
+    be = make_backend(reg)
+    be.initialize()
+    with pytest.raises(MLAPIStatusError) as ei:
+        be.set_area(be.discovered_areas[0], mode_index=7, r=1, g=1, b=1)
+    assert "administrator" in ei.value.message.lower()
+
+
 def test_ack_timeout_raises_mlapi_timeout():
     reg = FakeRegistry(setting_data=BLOB)
     reg.simulate_no_ack()

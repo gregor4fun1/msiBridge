@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import os
 import subprocess
 import time
 import winreg
@@ -17,6 +18,7 @@ from typing import Protocol
 
 from msi_bridge.errors import (
     MLAPI_DEVICE_NOT_FOUND,
+    MLAPI_NOT_INITIALIZED,
     MLAPI_NOT_SUPPORTED,
     MLAPI_TIMEOUT,
     MLAPIStatusError,
@@ -30,6 +32,18 @@ REG_PATH = r"SOFTWARE\WOW6432Node\MSI\MSI Center\Component\Mystic Light\LED"
 REG_ROOT = winreg.HKEY_LOCAL_MACHINE
 TYPE_FOR_CLASS = {"M": "MSI_MB", "V": "MSI_VGA", "T": "MSI_DRAM"}
 DEFAULT_BACKOFF = (1, 2, 4, 8, 16, 30, 30, 30)
+
+
+def _is_elevated() -> bool | None:
+    """True/False if the process is elevated on Windows; None if undeterminable
+    (non-Windows or the check failed)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return None
 
 
 @dataclass
@@ -169,6 +183,11 @@ class RegistryBackend:
             self._degraded = False
             self._init_error = None
             logger.info("RegistryBackend initialised: %d areas", len(self._areas))
+            if _is_elevated() is False:
+                logger.warning(
+                    "Bridge is NOT running with administrator privileges; "
+                    "registry writes (LED applies) will be denied. Start it "
+                    "elevated or via tools/install-autostart.ps1.")
         except Exception as e:  # noqa: BLE001 - degrade, never crash
             self._degraded = True
             self._init_error = f"{type(e).__name__}: {e}"
@@ -259,8 +278,15 @@ class RegistryBackend:
         entry.validate()
 
     def _write_and_trigger(self, blob: str) -> None:
-        self._env.set_value("SettingData", blob)
-        self._env.set_value("ML_UI_Apply", "True")
+        try:
+            self._env.set_value("SettingData", blob)
+            self._env.set_value("ML_UI_Apply", "True")
+        except PermissionError as e:
+            raise MLAPIStatusError(
+                MLAPI_NOT_INITIALIZED, function="apply",
+                message="registry write denied (access is denied) — the bridge "
+                        "must run with administrator privileges. Start it via "
+                        "tools/install-autostart.ps1 or an elevated shell.") from e
         deadline = time.monotonic() + self._ack_timeout_s
         polls = 0
         while time.monotonic() < deadline:
