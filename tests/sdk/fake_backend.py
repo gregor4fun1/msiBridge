@@ -2,6 +2,7 @@
 keeps an in-memory live state so /devices and /led/state read back."""
 from __future__ import annotations
 
+from msi_bridge.sdk import subparams
 from msi_bridge.sdk.registry_backend import AreaWrite, LiveArea
 from msi_bridge.sdk.support_db import PerAreaSpec, ui_name
 
@@ -47,6 +48,7 @@ class FakeBackend:
         self._init_error: str | None = None
         self._areas: list[PerAreaSpec] = []
         self._live: dict[tuple[str, int], LiveArea] = {}
+        self._reg: dict[str, str] = {}
         self.calls: list[tuple] = []
         self._init_should_degrade = False
         self._apply_error: BaseException | None = None
@@ -104,10 +106,12 @@ class FakeBackend:
                            brightness, speed))
         self._patch(spec.key, mode_index, r, g, b, brightness, speed)
 
-    def apply_bulk(self, writes: list[AreaWrite]) -> None:
-        self.calls.append(("apply_bulk", tuple(w.spec.key for w in writes)))
+    def apply_bulk(self, writes: list[AreaWrite], extra=None) -> None:
+        self.calls.append(("apply_bulk", tuple(w.spec.key for w in writes),
+                           dict(extra or {})))
         if self._apply_error is not None:
             raise self._apply_error
+        self._reg.update(extra or {})
         for w in writes:
             self._patch(w.spec.key, w.mode_index, w.r, w.g, w.b,
                         w.brightness, w.speed)
@@ -125,3 +129,6 @@ class FakeBackend:
 
     def live_state_snapshot(self) -> list[LiveArea]:
         return [self._live[s.key] for s in self._areas]
+
+    def read_param_state(self, specs) -> dict:
+        return {s.key: subparams.decode_params(s, self._reg.get) for s in specs}
