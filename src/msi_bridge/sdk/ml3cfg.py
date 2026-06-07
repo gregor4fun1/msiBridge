@@ -10,11 +10,18 @@ from __future__ import annotations
 import os
 from typing import Protocol
 
-# The sections the daemon can stream from (allsync.MODES sections) + the Steady
-# mirror. Order matters: read_synced returns the first non-empty one.
+# Every [list_<Mode>] section LEDKeeper2's Read_AllSync consults
+# (CAllSync_Handler.cs:537-647) plus the list_Steady mirror MSI writes for
+# NoAnimation. We must clear ALL of them on a set/leave so a section left
+# non-empty by a previous MSI Center state can't override our chosen mode
+# (the daemon picks the highest-priority non-empty section). The bridge-
+# supported modes (allsync.MODES sections) are listed first so read_synced
+# resolves them before the unsupported-but-clearable extras; list_Steady is
+# last and skipped by read_synced (it mirrors list_NoAnimation).
 _SECTIONS = ["list_Off", "list_Rainbow", "list_NoAnimation", "list_Breathing",
              "list_CPUTemp", "list_Flashing", "list_ColorShift", "list_Music",
-             "list_Steady"]
+             "list_Lapped", "list_Marquee", "list_Movie", "list_Sequence",
+             "list_CustomSteady", "list_Steady"]
 
 
 class Ml3Cfg(Protocol):
@@ -54,12 +61,18 @@ class KernelMl3Cfg:
                           f"WritePrivateProfileStringW failed for {self.path}")
 
 
+def clear_all(cfg: Ml3Cfg) -> None:
+    """Empty every section's ListString so no mode streams (used by set_synced
+    before setting one, and by the backend's disable_allsync)."""
+    for s in _SECTIONS:
+        cfg.write(s, "ListString", "")
+
+
 def set_synced(cfg: Ml3Cfg, section: str, tokens: list[str],
                rgb: tuple[int, int, int] | None) -> None:
     """Put the synced device tokens (+ optional colour) into `section`, clearing
     every other section's ListString so only one mode streams."""
-    for s in _SECTIONS:
-        cfg.write(s, "ListString", "")
+    clear_all(cfg)
     listing = ",".join(tokens)
     cfg.write(section, "ListString", listing)
     if rgb is not None:

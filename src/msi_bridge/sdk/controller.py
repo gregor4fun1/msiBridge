@@ -191,6 +191,15 @@ class MysticLightController:
                 raise MLAPIStatusError(
                     MLAPI_INVALID_ARGUMENT, function="set_allsync",
                     message=f"unknown device {did!r}; known: {sorted(known)}")
+        # Reject params that the mode doesn't accept (e.g. cpu_temp on Steady, or
+        # any param on a no-param mode like Off/Wave/ColorCycle) -> 422.
+        allowed = {m.param} if m.param is not None else set()
+        for key in (params or {}):
+            if key not in allowed:
+                raise MLAPIStatusError(
+                    MLAPI_INVALID_ARGUMENT, function="set_allsync",
+                    message=f"param {key!r} not accepted by mode {mode!r}; "
+                            f"accepted: {sorted(allowed)}")
         if m.param is not None:
             value = (params or {}).get(m.param, allsync.param_default(m.param))
             try:

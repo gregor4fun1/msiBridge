@@ -109,3 +109,22 @@ def test_apply_bulk_unsynced_target_writes_normally():
     reg.simulate_ledkeeper_ack(after_reads=1)
     be.set_area(be.discovered_areas[0], mode_index=7, r=5, g=6, b=7)
     assert "PCH,T,7,5,6,7" in reg._values["SettingData"]
+
+
+def test_apply_bulk_reread_empty_settingdata_raises_clean():
+    # If SettingData momentarily vanishes during the auto-free reload, the
+    # re-read must raise a clean MLAPI_TIMEOUT, not an opaque AttributeError.
+    reg, ml3, be = _ready()
+    be.set_allsync(["MSI_MB"], "Steady", {"color": [1, 2, 3]})
+    orig_set = reg.set_value
+
+    def hook(name, value):
+        orig_set(name, value)
+        if name == "StartAllSync" and value == "1":
+            reg._values["SettingData"] = ""   # daemon wiped it mid-reload
+
+    reg.set_value = hook
+    reg.simulate_ledkeeper_ack(after_reads=1)
+    with pytest.raises(MLAPIStatusError) as ei:
+        be.set_area(be.discovered_areas[0], mode_index=7, r=9, g=9, b=9)
+    assert ei.value.code == -2          # MLAPI_TIMEOUT, not AttributeError

@@ -25,7 +25,14 @@ from msi_bridge.errors import (
     MLAPIStatusError,
 )
 from msi_bridge.sdk import allsync, settingdata, subparams
-from msi_bridge.sdk.ml3cfg import KernelMl3Cfg, Ml3Cfg, read_synced, set_synced, strip_device
+from msi_bridge.sdk.ml3cfg import (
+    KernelMl3Cfg,
+    Ml3Cfg,
+    clear_all,
+    read_synced,
+    set_synced,
+    strip_device,
+)
 from msi_bridge.sdk.support_db import PerAreaSpec, SupportDb
 
 logger = logging.getLogger("msi_bridge.registry_backend")
@@ -357,6 +364,11 @@ class RegistryBackend:
                 self._free_devices(to_free)
                 # Re-read after the reload so we patch the current blob.
                 blob = self._env.read_value("SettingData")
+                if not blob:
+                    raise MLAPIStatusError(
+                        MLAPI_TIMEOUT, function="apply",
+                        message="SettingData unavailable after All-Sync free; "
+                                "MSI Center not running?")
                 entries = settingdata.parse(blob)
         for w in writes:
             try:
@@ -510,8 +522,5 @@ class RegistryBackend:
     def disable_allsync(self) -> None:
         self._env.set_value("AllSyncChan", allsync.ABL_SEGMENT + ",")
         self._env.set_value("SyncMode", "3")
-        for section in ("list_NoAnimation", "list_Breathing", "list_Flashing",
-                        "list_Music", "list_CPUTemp", "list_Rainbow",
-                        "list_ColorShift", "list_Off", "list_Steady"):
-            self._ml3.write(section, "ListString", "")
+        clear_all(self._ml3)   # every daemon-readable section, canonical list
         self._poke_allsync_reload()

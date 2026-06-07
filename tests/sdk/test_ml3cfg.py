@@ -46,3 +46,25 @@ def test_read_synced_returns_mode_and_color():
 def test_read_synced_none_when_all_empty():
     cfg = FakeMl3Cfg({("list_NoAnimation", "ListString"): ""})
     assert ml3cfg.read_synced(cfg) == (None, None)
+
+
+def test_clear_all_clears_every_daemon_section():
+    # A stale section left non-empty by a previous MSI Center state must be
+    # cleared so it cannot override the bridge's chosen mode (the daemon picks
+    # the highest-priority non-empty [list_<Mode>]).
+    seed = {(s, "ListString"): "STALE" for s in ml3cfg._SECTIONS}
+    cfg = FakeMl3Cfg(seed)
+    ml3cfg.clear_all(cfg)
+    for s in ml3cfg._SECTIONS:
+        assert cfg.read(s, "ListString") == ""
+    # the daemon-readable animation sections must be in the cleared set
+    for s in ("list_Marquee", "list_Movie", "list_Sequence", "list_Lapped",
+              "list_CustomSteady"):
+        assert s in ml3cfg._SECTIONS
+
+
+def test_set_synced_clears_stale_foreign_section():
+    cfg = FakeMl3Cfg({("list_Marquee", "ListString"): "MS-7D93_1"})
+    ml3cfg.set_synced(cfg, "list_Music", ["MS-7D93_1"], None)
+    assert cfg.read("list_Marquee", "ListString") == ""    # won't override Music
+    assert cfg.read("list_Music", "ListString") == "MS-7D93_1"
