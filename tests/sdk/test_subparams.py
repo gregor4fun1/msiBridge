@@ -114,15 +114,14 @@ def test_disable_zones_gpu_all_modes():
 
 
 def test_descriptor_defaults_in_shape():
-    # each kind exposes a sensible default in its shape() for the UI
+    # MSI factory defaults, extracted from the decomp (see rig-subparams notes).
     assert sp.DIRECTION.shape()["default"] == 0
     assert sp.CYCLE_NUMBER.shape()["default"] == 100
     assert sp.CPU_TEMP.shape()["default"] == {
-        "colors": [[0, 255, 0], [255, 255, 0], [255, 0, 0]],
+        "colors": [[0, 255, 0], [0, 0, 255], [255, 0, 0]],   # green/blue/red
         "thresholds": [50, 70, 90]}
-    assert sp.DISABLE_ZONES.shape()["default"] == {"front": False, "side": False}
-    pal = sp.PALETTE.shape()["default"]
-    assert isinstance(pal, list) and all(len(c) == 3 for c in pal)
+    assert sp.DISABLE_ZONES.shape()["default"] == {"front": True, "side": True}
+    assert sp.PALETTE.shape()["default"] == [[255, 0, 0]] * 12   # all red
     # defaults are themselves valid inputs
     sp.CPU_TEMP.validate(sp.CPU_TEMP.shape()["default"])
     sp.PALETTE.validate(sp.PALETTE.shape()["default"])

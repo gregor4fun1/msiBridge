@@ -112,10 +112,9 @@ class PaletteParam:
         return ["MultiColorsM", "MultiColorsM_Flame"]
 
     def shape(self) -> dict:
-        # a 7-colour rainbow as a sensible UI starting palette (not MSI's exact)
+        # MSI factory default: all 12 slots red (MainWindow.cs:2809/:31825).
         return {"name": self.name, "kind": self.kind, "max_colors": 12,
-                "default": [[255, 0, 0], [255, 127, 0], [255, 255, 0],
-                            [0, 255, 0], [0, 0, 255], [75, 0, 130], [148, 0, 211]]}
+                "default": [[255, 0, 0] for _ in range(12)]}
 
     def validate(self, value: Any) -> None:
         if not isinstance(value, list) or not 1 <= len(value) <= 12:
@@ -143,7 +142,9 @@ class CpuTempParam:
     def shape(self) -> dict:
         return {"name": self.name, "kind": self.kind,
                 "colors": 3, "thresholds": 3, "max_threshold": 127,
-                "default": {"colors": [[0, 255, 0], [255, 255, 0], [255, 0, 0]],
+                # MSI factory default: green/blue/red bands, 50/70/90 °C
+                # (MainWindow.cs:2835-2837 colours, :241-245 thresholds).
+                "default": {"colors": [[0, 255, 0], [0, 0, 255], [255, 0, 0]],
                             "thresholds": [50, 70, 90]}}
 
     def validate(self, value: Any) -> None:
@@ -181,8 +182,10 @@ class DisableZonesParam:
     kind = "zones"
 
     def shape(self) -> dict:
+        # MSI factory default: all zones active (1,1,1) — a checked box is an
+        # active/lit zone (MainWindow.cs:32328-32332). True == zone on.
         return {"name": self.name, "kind": self.kind, "fields": ["front", "side"],
-                "default": {"front": False, "side": False}}
+                "default": {"front": True, "side": True}}
 
     def validate(self, value: Any) -> None:
         if (not isinstance(value, dict)
