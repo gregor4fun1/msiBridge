@@ -45,3 +45,46 @@ def test_device_key_for_entry():
     assert a.device_key_for_entry(entries[0]) == "MS-7D93_1"   # M -> field[1]
     assert a.device_key_for_entry(entries[1]) == "10DE278251321462"  # V -> match_key
     assert a.device_key_for_entry(entries[2]) == "CORSAIR"     # T -> match_key
+
+
+RIG_BLOB = (
+    "M01,MS-7D93_1,PCH,T,7,255,0,255,F,2,5"
+    "|M01,MS-7D93_1,Audio Line,T,7,0,0,186,F,2,5"
+    "|M01,MS-7D93_1,JRGB1,T,7,255,0,0,F,2,5"
+    "|M01,MS-7D93_1,JARGB_V2_1,T,7,255,0,0,F,2,5"
+    "|M01,MS-7D93_1,JARGB_V2_2,T,7,255,0,0,F,2,5"
+    "|V01,0,10DE278251321462,NVIDIA GeForce RTX 4070 Ti,F,12,255,0,0,F,2,4"
+    "|T01,CORSAIR VENGEANCE RGB PRO,CORSAIR VENGEANCE RGB PRO,F,1,255,0,0,F,2,0")
+
+
+def test_build_sync_devices_groups_and_indexes():
+    devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
+    assert [(d.type, d.key, d.start, d.count) for d in devs] == [
+        ("MSI_MB", "MS-7D93_1", 0, 5),
+        ("MSI_VGA", "10DE278251321462", 5, 1),
+        ("MSI_DRAM", "CORSAIR VENGEANCE RGB PRO", 6, 1)]
+    assert devs[1].gpu_index == 0
+
+
+def test_segment_for_and_render():
+    devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
+    assert a.segment_for(devs[0]).render() == "Style_Button_MB|MS-7D93_1|0|5"
+    assert a.segment_for(devs[1]).render() == "Style_Button_VGA|10DE278251321462|5|1"
+
+
+def test_ml3_token():
+    devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
+    assert a.ml3_token(devs[0]) == "MS-7D93_1"              # MB bare
+    assert a.ml3_token(devs[1]) == "10DE278251321462|0"     # VGA key|gpu_index
+    assert a.ml3_token(devs[2]) == "CORSAIR VENGEANCE RGB PRO"
+
+
+def test_sync_status_matches_rig_capture():
+    devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
+    assert a.sync_status(devs) == "0,1,2,3,4,5,6|M0110,V0115,T0116"
+
+
+def test_build_chan_for_devices_appends_abl():
+    devs = a.build_sync_devices(settingdata.parse(RIG_BLOB))
+    chan = a.build_chan(devs[:1])   # only MB synced
+    assert chan == "Style_Button_MB|MS-7D93_1|0|5,Style_Button_ABLdevice|ABLdevice|0|1,"

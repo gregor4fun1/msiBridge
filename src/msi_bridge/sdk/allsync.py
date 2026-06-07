@@ -79,3 +79,60 @@ MODES = [
     ModeInfo("Music", 7, "list_Music", "music"),
 ]
 MODE_BY_NAME = {m.name: m for m in MODES}
+
+
+@dataclass
+class SyncDevice:
+    type: str          # "MSI_MB" / "MSI_VGA" / "MSI_DRAM"
+    device_class: str  # "M01" / "V01" / "T01"
+    key: str
+    start: int         # first global List_PartItem index
+    count: int         # area count
+    gpu_index: int | None = None  # V only: SettingData field[1]
+
+
+def build_sync_devices(entries: list[settingdata.DeviceEntry]) -> list[SyncDevice]:
+    """Group SettingData entries into per-device records in List_PartItem order.
+
+    Consecutive entries sharing (kind, device-key) are one device; `start` is
+    the running global area index.
+    """
+    devices: list[SyncDevice] = []
+    idx = 0
+    for entry in entries:
+        key = device_key_for_entry(entry)
+        if (devices and devices[-1].key == key
+                and devices[-1].device_class == entry.type_code):
+            devices[-1].count += 1
+        else:
+            gpu_index = int(entry.fields[1]) if entry.kind == "V" else None
+            devices.append(SyncDevice(
+                type=TYPE_FOR_CLASS[entry.kind], device_class=entry.type_code,
+                key=key, start=idx, count=1, gpu_index=gpu_index))
+        idx += 1
+    return devices
+
+
+def segment_for(device: SyncDevice) -> Segment:
+    return Segment(BUTTON_FOR_CLASS[device.device_class[0]], device.key,
+                   device.start, device.count)
+
+
+def ml3_token(device: SyncDevice) -> str:
+    if device.device_class[0] == "V":
+        return f"{device.key}|{device.gpu_index}"
+    return device.key
+
+
+def sync_status(devices: list[SyncDevice]) -> str:
+    focus: list[int] = []
+    for d in devices:
+        focus.extend(range(d.start, d.start + d.count))
+    tags = [f"{d.device_class}1{d.start}" for d in devices]
+    return ",".join(str(i) for i in focus) + "|" + ",".join(tags)
+
+
+def build_chan(devices: list[SyncDevice]) -> str:
+    """AllSyncChan for the chosen synced devices, with the ABL tail appended."""
+    segs = [segment_for(d) for d in devices] + [Segment.parse_one(ABL_SEGMENT)]
+    return render_chan(segs)
