@@ -8,7 +8,8 @@ from __future__ import annotations
 
 class FakeRegistry:
     def __init__(self, *, setting_data: str = "", services_up: bool = True) -> None:
-        self._values: dict[str, str] = {"SettingData": setting_data, "ML_UI_Apply": "False"}
+        self._values: dict[str, str] = {"SettingData": setting_data,
+                                        "ML_UI_Apply": "False", "SyncMode": "1"}
         self._services_up = services_up
         self._ack_after: int = 0       # flip ML_UI_Apply->False after N reads
         self._reads_since_trigger: int = 0
