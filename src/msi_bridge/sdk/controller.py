@@ -229,19 +229,23 @@ class MysticLightController:
                 await self._call(self._backend.apply_bulk, writes)
                 self._last_apply = {"ok": True, "error": None,
                                     "at": time.time(), "areas": len(writes)}
-            except MLAPIStatusError as e:
-                self._last_apply = {"ok": False, "error": e.message,
+            except Exception as e:  # never let an apply error kill the pacer
+                msg = getattr(e, "message", None) or str(e)
+                self._last_apply = {"ok": False,
+                                    "error": f"{type(e).__name__}: {msg}",
                                     "at": time.time(), "areas": len(writes)}
-                logger.warning("pacer apply failed: %s", e.message)
+                logger.exception("pacer apply failed")
 
     async def run_pacer(self) -> None:
-        try:
-            while True:
+        while True:
+            try:
                 await self._pacer_event.wait()
                 self._pacer_event.clear()
                 await self._drain_pending()
-        except asyncio.CancelledError:
-            return
+            except asyncio.CancelledError:
+                return
+            except Exception:  # a bug in drain must not kill the pacer loop
+                logger.exception("pacer loop error; continuing")
 
     # ---- reads ----
     async def read_live_state(self) -> list[LedAreaInfo]:
