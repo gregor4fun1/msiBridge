@@ -121,3 +121,26 @@ def test_health_response_pacing_fields_default():
                         pending=2, last_apply={"ok": True, "error": None,
                                                "at": 1.0, "areas": 2})
     assert h2.pending == 2 and h2.last_apply["ok"] is True
+
+
+from msi_bridge.models import ApplyAreaItem, LedAreaInfo, SetStyleRequest
+
+
+def test_apply_item_and_style_accept_params():
+    item = ApplyAreaItem(type="MSI_VGA", index=0, mode="Wave",
+                         params={"direction": 1})
+    assert item.params == {"direction": 1}
+    st = SetStyleRequest(type="MSI_VGA", index=0, style="Wave",
+                         params={"direction": 1})
+    assert st.params == {"direction": 1}
+    assert ApplyAreaItem(type="MSI_MB", index=0).params is None
+
+
+def test_area_info_has_param_discovery_fields():
+    info = LedAreaInfo(
+        type="MSI_VGA", index=0, display_name="GPU", device_name="GPU",
+        supported_styles=[], supported_modes=[], led_names=[],
+        max_bright=5, max_speed=3, static_style=None, per_led_style=None,
+    )
+    assert info.params_by_mode == {}
+    assert info.current_params is None

@@ -23,6 +23,7 @@ class SetColorRequest(AreaRef, RGB):
 
 class SetStyleRequest(AreaRef):
     style: str = Field(min_length=1)
+    params: dict | None = None
 
 
 class SetBrightnessRequest(AreaRef):
@@ -45,6 +46,8 @@ class LedAreaInfo(BaseModel):
     max_speed: int
     static_style: str | None
     per_led_style: str | None
+    params_by_mode: dict[str, list[dict]] = {}
+    current_params: dict | None = None
     # live state (None when degraded / area absent from the live blob)
     mode_index: int | None = None
     mode_name: str | None = None
@@ -60,6 +63,7 @@ class ApplyAreaItem(AreaRef):
     b: int | None = Field(default=None, ge=0, le=255)
     brightness: int | None = Field(default=None, ge=0)
     speed: int | None = Field(default=None, ge=0)
+    params: dict | None = None
 
 
 class ApplyRequest(BaseModel):
