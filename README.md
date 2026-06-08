@@ -6,6 +6,14 @@ daemon. It is an HTTP facade over MSI Center's documented IPC path — **it
 coexists with MSI Center, loads no kernel driver, and is Riot-Vanguard
 friendly**.
 
+> **Disclaimer:** Unofficial, community-built, and **not affiliated with,
+> endorsed by, or supported by MSI (Micro-Star International)**. "MSI",
+> "Mystic Light", and related names are trademarks of their respective owners.
+> The bridge works by reverse-engineering MSI Center's local registry/profile
+> interfaces, so an MSI Center update may change those interfaces and break it.
+> No proprietary MSI code, SDK, or data files are redistributed here. Provided
+> "as is", without warranty of any kind — use at your own risk.
+
 ## What it controls
 
 - **Mainboard** LED areas (e.g. PCH, Audio Line, JRGB1, JARGB_V2_1,
