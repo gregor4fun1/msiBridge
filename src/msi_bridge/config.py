@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     msi_wait_timeout_s: float = 120.0
     msi_dat_path: str | None = None
     msi_auto_free_allsync: bool = True
+    ui_enabled: bool = True
 
     @field_validator("cors_origins", mode="before")
     @classmethod
