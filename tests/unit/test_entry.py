@@ -1,5 +1,17 @@
-def test_main_launches_app_object_with_log_config_none(monkeypatch):
+def test_main_launches_app_object_with_log_config_none(monkeypatch, tmp_path):
     import uvicorn
+
+    import msi_bridge.config as config
+
+    # main() reads the module-level settings singleton via
+    # `from msi_bridge.config import settings`, which is instantiated at import
+    # time and picks up the project's local .env (MSI_BRIDGE_HOST=0.0.0.0).
+    # chdir to a temp dir so a fresh Settings() resolves the source defaults,
+    # then patch the singleton main() consumes. See tests/unit/test_config.py
+    # for the same .env-isolation convention.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "settings", config.Settings())
+
     captured = {}
 
     def fake_run(app, **kw):
