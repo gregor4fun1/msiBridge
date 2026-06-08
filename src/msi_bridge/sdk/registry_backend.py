@@ -41,6 +41,9 @@ REG_PATH = r"SOFTWARE\WOW6432Node\MSI\MSI Center\Component\Mystic Light\LED"
 REG_ROOT = winreg.HKEY_LOCAL_MACHINE
 TYPE_FOR_CLASS = {"M": "MSI_MB", "V": "MSI_VGA", "T": "MSI_DRAM"}
 DEFAULT_BACKOFF = (1, 2, 4, 8, 16, 30, 30, 30)
+# Don't pop a console window for the sc/tasklist children when the bridge runs
+# as a windowed (no-console) frozen exe — otherwise a window flashes at startup.
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
 def _is_elevated() -> bool | None:
@@ -118,7 +121,8 @@ class WinRegEnvironment:
     def _service_running(name: str) -> bool:
         try:
             out = subprocess.run(["sc", "query", name], capture_output=True,
-                                 text=True, timeout=5).stdout
+                                 text=True, timeout=5,
+                                 creationflags=_NO_WINDOW).stdout
             return "RUNNING" in out
         except Exception:
             return False
@@ -127,7 +131,8 @@ class WinRegEnvironment:
     def _process_alive(image: str) -> bool:
         try:
             out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"],
-                                 capture_output=True, text=True, timeout=5).stdout
+                                 capture_output=True, text=True, timeout=5,
+                                 creationflags=_NO_WINDOW).stdout
             return image.lower() in out.lower()
         except Exception:
             return False
