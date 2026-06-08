@@ -134,6 +134,16 @@ target returns `409`).
 `ML3.cfg`); LEDKeeper2 / background services must be running; admin required. Riot Vanguard:
 no expected conflict (userland registry + file writes only).
 
+## Web UI
+
+Open `http://127.0.0.1:8765/` in a browser (served by the bridge). It exposes
+every function: per-device mode + colour + brightness/speed + mode
+sub-parameters, and the All-Sync page (choose devices, mode, colour). It loads
+the current state on open and after each Apply; use **Refresh** to re-read.
+
+Disable it (API only) by setting `MSI_BRIDGE_UI_ENABLED=false` (then `/` returns
+404 and the `/healthz`, `/devices`, `/led/*` endpoints keep working).
+
 ## Verified hardware
 
 - **MS-7D93** (MSI Z790 GAMING PRO WIFI) + **RTX 4070 Ti Gaming X Trio** +
