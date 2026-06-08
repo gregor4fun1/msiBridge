@@ -216,3 +216,23 @@ def test_apply_bulk_true_noop_when_nothing_changed():
     spec = be.discovered_areas[0]
     be.apply_bulk([AreaWrite(spec)], extra=None)
     assert reg.count("set", "ML_UI_Apply") == 0        # no-op
+
+
+def test_service_and_process_checks_suppress_console_window(monkeypatch):
+    # Frozen windowed exe: sc/tasklist children must not flash a console window.
+    import msi_bridge.sdk.registry_backend as rb
+
+    seen = []
+
+    class _R:
+        stdout = "RUNNING"
+
+    def fake_run(*args, **kwargs):
+        seen.append(kwargs.get("creationflags"))
+        return _R()
+
+    monkeypatch.setattr(rb.subprocess, "run", fake_run)
+    env = rb.WinRegEnvironment()
+    env._service_running("X")
+    env._process_alive("Y.exe")
+    assert seen == [rb._NO_WINDOW, rb._NO_WINDOW]

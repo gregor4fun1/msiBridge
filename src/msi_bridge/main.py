@@ -117,7 +117,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
     app.include_router(ws_router)
 
     _web_dir = web_dir()
-    if _web_dir.is_dir():
+    if settings.ui_enabled and _web_dir.is_dir():
         app.mount("/", StaticFiles(directory=_web_dir, html=True), name="static")
 
     return app
