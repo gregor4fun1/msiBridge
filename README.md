@@ -133,10 +133,9 @@ no expected conflict (userland registry + file writes only).
 
 ## Notes
 
-- **Tested MSI Center version:** see `docs/superpowers/notes/2026-06-05-msi-center-settingdata-format.md`.
-  An MSI Center update can change the SettingData format or the support-DB
-  key; the bridge degrades cleanly (`/healthz` → `degraded`) rather than
-  crashing if that happens.
+- **Tested MSI Center version:** MSI Center 2.x. An MSI Center update can change
+  the SettingData format or the support-DB key; the bridge degrades cleanly
+  (`/healthz` → `degraded`) rather than crashing if that happens.
 - **iCUE conflict:** if Corsair iCUE is running it claims the Corsair SDK
   exclusively and RAM colour changes via the bridge will not reach the
   modules. Quit iCUE and restart MSI Center to restore RAM control.
