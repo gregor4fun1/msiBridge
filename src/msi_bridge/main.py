@@ -6,8 +6,6 @@ import logging
 from contextlib import asynccontextmanager, suppress
 from typing import Callable
 
-import pathlib
-
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -16,16 +14,11 @@ from fastapi.staticfiles import StaticFiles
 from msi_bridge.config import settings
 from msi_bridge.errors import MLAPIStatusError, mlapi_status_to_http
 from msi_bridge.models import ErrorResponse, HealthResponse
+from msi_bridge.runtime import configure_logging, web_dir
 from msi_bridge.sdk.controller import MysticLightController
 
 logger = logging.getLogger("msi_bridge")
-logging.basicConfig(
-    level=settings.log_level,
-    format="%(asctime)s %(levelname)s [%(threadName)s] %(name)s: %(message)s",
-)
-# Silence very noisy stdlib loggers at DEBUG so msi_bridge logs stay readable.
-logging.getLogger("asyncio").setLevel(logging.INFO)
-logging.getLogger("multipart").setLevel(logging.INFO)
+configure_logging(settings.log_level)
 
 
 def create_app(controller_factory: Callable[[], MysticLightController] | None = None) -> FastAPI:
@@ -123,7 +116,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
     app.include_router(allsync_router, prefix="/led")
     app.include_router(ws_router)
 
-    _web_dir = pathlib.Path(__file__).parent.parent.parent / "web"
+    _web_dir = web_dir()
     if _web_dir.is_dir():
         app.mount("/", StaticFiles(directory=_web_dir, html=True), name="static")
 
