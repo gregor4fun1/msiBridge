@@ -30,18 +30,37 @@ edits the registry and fires the apply trigger.
   Task Scheduler entry below sets this automatically.
 - The bridge needs no MSI runtime DLL and no 32-bit Python.
 
-## Install & auto-start
+## Build & install the standalone exe (end users)
+
+No Python needed on the target machine — only MSI Center. Build the self-contained
+bundle, then install it (elevated):
+
+```
+# 1) Build (in a dev checkout with the venv set up):
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+#    -> dist\msi-bridge\ (msi-bridge.exe + _internal\)
+
+# 2) Install + start (elevated PowerShell):
+powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Port 8765
+```
+
+This copies the bundle to `%ProgramData%\MSI Bridge`, registers a logon Scheduled
+Task (runs elevated so HKLM writes succeed), opens the firewall port, and starts
+the bridge. It runs silently in the background; logs go to
+`%ProgramData%\MSI Bridge\logs\msi-bridge.log`. `GET http://127.0.0.1:8765/healthz`
+returns `ok` once MSI Center is up, else `degraded` while it retries.
+
+Uninstall (elevated): `powershell -ExecutionPolicy Bypass -File installer\uninstall.ps1`
+
+## Run from source (developers)
 
 ```
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
-# Elevated PowerShell — registers a logon task + opens the port:
+.\.venv\Scripts\python.exe -m pip install -e .[dev]
+.\.venv\Scripts\python.exe -m msi_bridge        # run directly, or:
+# DEV-ONLY autostart from the venv exe (elevated):
 powershell -ExecutionPolicy Bypass -File tools\install-autostart.ps1 -Port 8765
 ```
-
-After this, the bridge starts at every logon and waits up to ~2 min for MSI
-Center if it boots first. `GET /healthz` returns `ok` once ready, or
-`degraded` (with a reason) while it retries.
 
 ## LAN access (e.g. from a Raspberry Pi UI)
 
