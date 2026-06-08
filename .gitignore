@@ -11,3 +11,8 @@ build/
 .env
 decompiled/
 .claude/
+# MSI proprietary material — never publish (redistribution not licensed)
+sdk/
+Sample/
+# Internal design docs (specs/plans/notes) — kept local, not published
+docs/superpowers/

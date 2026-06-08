@@ -1,5 +1,10 @@
 <#
 .SYNOPSIS
+  DEV-ONLY. Autostart the bridge from the SOURCE venv exe
+  (.venv\Scripts\msi-bridge.exe) for local development. End users should build
+  and install the standalone bundle instead: installer\build.ps1 then
+  installer\install.ps1.
+
   Install the MSI Bridge as a logon-triggered Scheduled Task + open its
   firewall port. Idempotent: re-running updates the existing entries.
   MUST run from an elevated PowerShell (HKLM writes need admin).

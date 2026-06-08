@@ -1,5 +1,8 @@
 <#
 .SYNOPSIS
+  DEV-ONLY counterpart to tools\install-autostart.ps1 (source-venv autostart).
+  For the standalone install use installer\uninstall.ps1.
+
   Remove the MSI Bridge Scheduled Task and firewall rule. Elevated.
 #>
 [CmdletBinding()]
