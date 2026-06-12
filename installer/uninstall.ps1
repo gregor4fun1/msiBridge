@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Uninstall the MSI Bridge standalone build: stop + remove the Scheduled Task,
-  remove the firewall rule, and delete %ProgramData%\MSI Bridge. Elevated.
+  remove the firewall rule, and delete both %ProgramFiles%\MSI Bridge (program)
+  and %ProgramData%\MSI Bridge (.env + logs). Elevated.
 .PARAMETER Port  Firewall port to remove (default 8765).
 #>
 [CmdletBinding()]
@@ -29,9 +30,11 @@ Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue |
     Remove-NetFirewallRule -ErrorAction SilentlyContinue
 Write-Host "Removed firewall rule '$ruleName' (if present)."
 
-$dest = Join-Path $env:ProgramData "MSI Bridge"
-if (Test-Path $dest) {
-    Remove-Item -Recurse -Force $dest
-    Write-Host "Deleted $dest."
+foreach ($dir in @((Join-Path $env:ProgramFiles "MSI Bridge"),
+                   (Join-Path $env:ProgramData "MSI Bridge"))) {
+    if (Test-Path $dir) {
+        Remove-Item -Recurse -Force $dir
+        Write-Host "Deleted $dir."
+    }
 }
 Write-Host "Uninstalled."

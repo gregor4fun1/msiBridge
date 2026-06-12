@@ -52,7 +52,8 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 powershell -ExecutionPolicy Bypass -File installer\install.ps1 -Port 8765
 ```
 
-This copies the bundle to `%ProgramData%\MSI Bridge`, registers a logon Scheduled
+This installs the program to `%ProgramFiles%\MSI Bridge` (read-only) and writable
+data (`.env` + logs) to `%ProgramData%\MSI Bridge`, registers a logon Scheduled
 Task (runs elevated so HKLM writes succeed), opens the firewall port, and starts
 the bridge. It runs silently in the background; logs go to
 `%ProgramData%\MSI Bridge\logs\msi-bridge.log`. `GET http://127.0.0.1:8765/healthz`
