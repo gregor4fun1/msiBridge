@@ -9,7 +9,7 @@ import pytest
 
 from msi_bridge.mystic_light.sdk import support_db as db
 
-FIX = pathlib.Path(__file__).parent.parent / "fixtures"
+FIX = pathlib.Path(__file__).parent.parent.parent / "fixtures"
 
 # Synthetic decrypted text. Real records use these exact area layouts
 # (style-list position differs M01/V01 vs T01) but we control the values.
