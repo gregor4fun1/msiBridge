@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from contextlib import asynccontextmanager, suppress
 from typing import Callable
 
@@ -17,7 +16,6 @@ from msi_bridge.mystic_light import register as register_mystic_light
 from msi_bridge.mystic_light.sdk.controller import MysticLightController
 from msi_bridge.runtime import configure_logging, web_dir
 
-logger = logging.getLogger("msi_bridge")
 configure_logging(settings.log_level)
 
 
