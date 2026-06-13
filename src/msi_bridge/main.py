@@ -12,10 +12,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from msi_bridge.config import settings
-from msi_bridge.mystic_light.errors import MLAPIStatusError, mlapi_status_to_http
-from msi_bridge.models import ErrorResponse, HealthResponse
-from msi_bridge.runtime import configure_logging, web_dir
+from msi_bridge.models import HealthResponse
+from msi_bridge.mystic_light import register as register_mystic_light
 from msi_bridge.mystic_light.sdk.controller import MysticLightController
+from msi_bridge.runtime import configure_logging, web_dir
 
 logger = logging.getLogger("msi_bridge")
 configure_logging(settings.log_level)
@@ -36,7 +36,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
         ctrl = controller_factory()
         await ctrl.initialize()
         app.state.controller = ctrl
-        from msi_bridge.api.ws import WsBroadcaster
+        from msi_bridge.mystic_light.api.ws import WsBroadcaster
         app.state.broadcaster = WsBroadcaster()
         bcast_task = asyncio.create_task(app.state.broadcaster.run_forever(ctrl))
         pacer_task = asyncio.create_task(ctrl.run_pacer())
@@ -50,7 +50,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
                     await t
             await ctrl.release()
 
-    app = FastAPI(title="MSI Mystic Light Bridge", lifespan=lifespan)
+    app = FastAPI(title="MSI Bridge", lifespan=lifespan)
 
     # CORS — explicit list overrides regex default
     if settings.cors_origins:
@@ -66,19 +66,6 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
-        )
-
-    @app.exception_handler(MLAPIStatusError)
-    async def _mlapi_handler(request: Request, exc: MLAPIStatusError):
-        logger.error("SDK %s failed: %s (%d)", exc.function, exc.message, exc.code)
-        return JSONResponse(
-            status_code=mlapi_status_to_http(exc.code),
-            content=ErrorResponse(
-                code=exc.name,
-                mlapi_code=exc.code,
-                message=exc.message,
-                function=exc.function,
-            ).model_dump(),
         )
 
     @app.get("/healthz", response_model=HealthResponse)
@@ -106,15 +93,7 @@ def create_app(controller_factory: Callable[[], MysticLightController] | None = 
             content={"recovered": ok, "attempts": ctrl._recovery_attempts},
         )
 
-    from msi_bridge.api.allsync import router as allsync_router
-    from msi_bridge.api.devices import router as devices_router
-    from msi_bridge.api.led import router as led_router
-    from msi_bridge.api.ws import router as ws_router
-
-    app.include_router(devices_router)
-    app.include_router(led_router, prefix="/led")
-    app.include_router(allsync_router, prefix="/led")
-    app.include_router(ws_router)
+    register_mystic_light(app)
 
     _web_dir = web_dir()
     if settings.ui_enabled and _web_dir.is_dir():

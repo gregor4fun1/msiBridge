@@ -2,7 +2,7 @@ from tests.api.conftest import wait_for
 
 
 def test_devices_returns_seven_live_areas(client):
-    r = client.get("/devices")
+    r = client.get("/mystic-light/devices")
     assert r.status_code == 200
     body = r.json()
     assert body["initialized"] is True
@@ -17,11 +17,11 @@ def test_devices_returns_seven_live_areas(client):
 
 
 def test_devices_reflects_a_prior_write_after_pacer(client):
-    client.post("/led/color", json={"type": "MSI_MB", "index": 0,
+    client.post("/mystic-light/color", json={"type": "MSI_MB", "index": 0,
                                     "r": 9, "g": 8, "b": 7})
 
     def pch_color():
-        body = client.get("/devices").json()
+        body = client.get("/mystic-light/devices").json()
         pch = next(a for a in body["areas"]
                    if a["type"] == "MSI_MB" and a["index"] == 0)
         return pch["color"] == {"r": 9, "g": 8, "b": 7}

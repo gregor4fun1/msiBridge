@@ -23,4 +23,4 @@ def test_ui_404_when_disabled(monkeypatch, fake_backend):
     with TestClient(_app(monkeypatch, fake_backend, False)) as c:
         assert c.get("/").status_code == 404      # UI not mounted
         assert c.get("/healthz").status_code == 200   # API unaffected
-        assert c.get("/devices").status_code == 200
+        assert c.get("/mystic-light/devices").status_code == 200

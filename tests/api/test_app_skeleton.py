@@ -9,7 +9,7 @@ def test_healthz_ok_when_sdk_initialised(client):
 
 def test_cors_preflight_allows_localhost(client):
     r = client.options(
-        "/devices",
+        "/mystic-light/devices",
         headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "GET",
@@ -21,7 +21,7 @@ def test_cors_preflight_allows_localhost(client):
 
 def test_cors_preflight_rejects_arbitrary_host(client):
     r = client.options(
-        "/devices",
+        "/mystic-light/devices",
         headers={
             "Origin": "http://evil.example.com",
             "Access-Control-Request-Method": "GET",

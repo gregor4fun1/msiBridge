@@ -23,7 +23,7 @@ def _ctrl(request: Request) -> MysticLightController:
 
 @router.post("/apply")
 async def post_apply(req: ApplyRequest, request: Request):
-    logger.info("POST /led/apply -> %d areas", len(req.areas))
+    logger.info("POST /mystic-light/apply -> %d areas", len(req.areas))
     items = [a.model_dump() for a in req.areas]
     failures = await _ctrl(request).apply_bulk(items)
     if failures:
@@ -33,7 +33,7 @@ async def post_apply(req: ApplyRequest, request: Request):
 
 @router.post("/color", status_code=202)
 async def post_color(req: SetColorRequest, request: Request):
-    logger.info("POST /led/color -> %s[%d] rgb=(%d,%d,%d)",
+    logger.info("POST /mystic-light/color -> %s[%d] rgb=(%d,%d,%d)",
                 req.type, req.index, req.r, req.g, req.b)
     await _ctrl(request).set_color(req.type, req.index, req.r, req.g, req.b)
     return Response(status_code=202)
@@ -41,7 +41,7 @@ async def post_color(req: SetColorRequest, request: Request):
 
 @router.post("/style", status_code=202)
 async def post_style(req: SetStyleRequest, request: Request):
-    logger.info("POST /led/style -> %s[%d] style=%r",
+    logger.info("POST /mystic-light/style -> %s[%d] style=%r",
                 req.type, req.index, req.style)
     await _ctrl(request).set_style(req.type, req.index, req.style, req.params)
     return Response(status_code=202)
@@ -49,7 +49,7 @@ async def post_style(req: SetStyleRequest, request: Request):
 
 @router.post("/brightness", status_code=202)
 async def post_brightness(req: SetBrightnessRequest, request: Request):
-    logger.info("POST /led/brightness -> %s[%d] level=%d",
+    logger.info("POST /mystic-light/brightness -> %s[%d] level=%d",
                 req.type, req.index, req.level)
     ctrl = _ctrl(request)
     area = ctrl.get_area(req.type, req.index)
@@ -58,14 +58,14 @@ async def post_brightness(req: SetBrightnessRequest, request: Request):
             "code": "MLAPI_DEVICE_NOT_FOUND",
             "mlapi_code": -102,
             "message": f"Unknown area ({req.type}, {req.index})",
-            "function": "POST /led/brightness",
+            "function": "POST /mystic-light/brightness",
         })
     if area.max_bright == 0:
         raise HTTPException(status_code=409, detail={
             "code": "MLAPI_NOT_SUPPORTED",
             "mlapi_code": -103,
             "message": "brightness not supported for this area",
-            "function": "POST /led/brightness",
+            "function": "POST /mystic-light/brightness",
         })
     if req.level > area.max_bright:
         raise HTTPException(status_code=422, detail=[{
@@ -79,7 +79,7 @@ async def post_brightness(req: SetBrightnessRequest, request: Request):
 
 @router.post("/speed", status_code=202)
 async def post_speed(req: SetSpeedRequest, request: Request):
-    logger.info("POST /led/speed -> %s[%d] speed=%d",
+    logger.info("POST /mystic-light/speed -> %s[%d] speed=%d",
                 req.type, req.index, req.speed)
     ctrl = _ctrl(request)
     area = ctrl.get_area(req.type, req.index)
@@ -88,14 +88,14 @@ async def post_speed(req: SetSpeedRequest, request: Request):
             "code": "MLAPI_DEVICE_NOT_FOUND",
             "mlapi_code": -102,
             "message": f"Unknown area ({req.type}, {req.index})",
-            "function": "POST /led/speed",
+            "function": "POST /mystic-light/speed",
         })
     if area.max_speed == 0:
         raise HTTPException(status_code=409, detail={
             "code": "MLAPI_NOT_SUPPORTED",
             "mlapi_code": -103,
             "message": "speed not supported for this area",
-            "function": "POST /led/speed",
+            "function": "POST /mystic-light/speed",
         })
     if req.speed > area.max_speed:
         raise HTTPException(status_code=422, detail=[{

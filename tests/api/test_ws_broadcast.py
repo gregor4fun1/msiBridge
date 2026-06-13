@@ -10,7 +10,7 @@ import time
 
 
 def test_control_lost_event_broadcast_to_ws(client, app_with_fake):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()  # hello
 
         # Inject a control_lost event directly into the controller queue.
@@ -24,7 +24,7 @@ def test_control_lost_event_broadcast_to_ws(client, app_with_fake):
 
 def test_control_lost_invalidates_style_state(client, app_with_fake):
     """control_lost is broadcast and invalidate_style_cache is called (no-op on registry backend)."""
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
 
         # Set a known style first

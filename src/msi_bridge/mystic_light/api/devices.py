@@ -16,7 +16,7 @@ async def get_devices(request: Request) -> DevicesResponse:
     )
 
 
-@router.get("/led/state", response_model=LedAreaState)
+@router.get("/state", response_model=LedAreaState)
 async def get_state(type: str, index: int, request: Request) -> LedAreaState:
     ctrl: MysticLightController = request.app.state.controller
     return await ctrl.get_state(type, index)

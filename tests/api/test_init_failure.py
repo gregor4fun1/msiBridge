@@ -1,4 +1,4 @@
-"""Tests for the 'init failed' degraded state: all /led/* must return 503."""
+"""Tests for the 'init failed' degraded state: all /mystic-light/* must return 503."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -28,7 +28,7 @@ def test_healthz_reports_degraded(degraded_client):
 
 
 def test_devices_returns_empty_inventory(degraded_client):
-    r = degraded_client.get("/devices")
+    r = degraded_client.get("/mystic-light/devices")
     assert r.status_code == 200
     body = r.json()
     assert body["initialized"] is False
@@ -37,7 +37,7 @@ def test_devices_returns_empty_inventory(degraded_client):
 
 
 def test_post_color_returns_503(degraded_client):
-    r = degraded_client.post("/led/color", json={
+    r = degraded_client.post("/mystic-light/color", json={
         "type": "MSI_MB", "index": 0, "r": 0, "g": 0, "b": 0,
     })
     assert r.status_code == 503
@@ -46,12 +46,12 @@ def test_post_color_returns_503(degraded_client):
 
 
 def test_post_style_returns_503(degraded_client):
-    r = degraded_client.post("/led/style", json={
+    r = degraded_client.post("/mystic-light/style", json={
         "type": "MSI_MB", "index": 0, "style": "NoAnimation",
     })
     assert r.status_code == 503
 
 
 def test_get_led_state_returns_503(degraded_client):
-    r = degraded_client.get("/led/state", params={"type": "MSI_MB", "index": 0})
+    r = degraded_client.get("/mystic-light/state", params={"type": "MSI_MB", "index": 0})
     assert r.status_code == 503

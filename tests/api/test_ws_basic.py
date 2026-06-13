@@ -1,5 +1,5 @@
 def test_ws_hello_includes_areas(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         msg = ws.receive_json()
         assert msg["type"] == "hello"
         assert len(msg["areas"]) == 7  # fake rig has 7 areas (5 MB + 1 VGA + 1 DRAM)
@@ -7,7 +7,7 @@ def test_ws_hello_includes_areas(client):
 
 
 def test_ws_ping_pong(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()  # hello
         ws.send_json({"type": "ping", "req_id": "abc"})
         pong = ws.receive_json()
@@ -16,7 +16,7 @@ def test_ws_ping_pong(client):
 
 def test_ws_color_command_acks(client, fake_backend):
     from tests.api.conftest import wait_for
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()  # hello
         ws.send_json({
             "type": "color", "req_id": "x",
@@ -31,7 +31,7 @@ def test_ws_color_command_acks(client, fake_backend):
 
 def test_ws_style_command_acks(client, fake_backend):
     from tests.api.conftest import wait_for
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
         ws.send_json({
             "type": "style", "req_id": "y",
@@ -45,7 +45,7 @@ def test_ws_style_command_acks(client, fake_backend):
 
 
 def test_ws_unknown_area_sends_error(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
         ws.send_json({
             "type": "color", "req_id": "z",
@@ -59,7 +59,7 @@ def test_ws_unknown_area_sends_error(client):
 
 
 def test_ws_invalid_message_shape_sends_error(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
         ws.send_json({"type": "color"})  # missing fields
         err = ws.receive_json()

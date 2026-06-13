@@ -1,5 +1,5 @@
 """RegistryBackend-shaped fake for controller/API tests. Records calls and
-keeps an in-memory live state so /devices and /led/state read back."""
+keeps an in-memory live state so /devices and /mystic-light/state read back."""
 from __future__ import annotations
 
 from msi_bridge.mystic_light.sdk import subparams

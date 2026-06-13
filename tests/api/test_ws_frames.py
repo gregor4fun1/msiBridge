@@ -9,7 +9,7 @@ drop-latest-wins queuing logic does not crash when frames arrive rapidly.
 
 def test_frame_returns_not_supported_error(client):
     """frame messages return an error since per-LED control is not yet implemented."""
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()  # hello
         ws.send_json({
             "type": "frame", "req_id": "f1",
@@ -24,7 +24,7 @@ def test_frame_returns_not_supported_error(client):
 
 
 def test_frame_unknown_area_returns_error(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
         ws.send_json({
             "type": "frame", "req_id": "f3",
@@ -37,7 +37,7 @@ def test_frame_unknown_area_returns_error(client):
 
 def test_frame_invalid_leds_returns_error(client):
     """Malformed leds payload (not list-of-[r,g,b]) returns a VALIDATION_ERROR."""
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect("/mystic-light/ws") as ws:
         ws.receive_json()
         ws.send_json({
             "type": "frame", "req_id": "f4",
