@@ -1,7 +1,7 @@
 import pytest
 
 from msi_bridge.mystic_light.sdk.controller import MysticLightController
-from tests.sdk.fake_backend import FakeBackend
+from tests.mystic_light.sdk.fake_backend import FakeBackend
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-from tests.api.conftest import wait_for
+from tests.mystic_light.api.conftest import wait_for
 
 
 def test_apply_multi_area_returns_202_and_applies_once(client, fake_backend):

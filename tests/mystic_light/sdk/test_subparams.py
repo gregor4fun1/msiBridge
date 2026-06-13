@@ -1,7 +1,7 @@
 import pytest
 
 from msi_bridge.mystic_light.sdk import subparams as sp
-from tests.sdk.fake_backend import rig_specs
+from tests.mystic_light.sdk.fake_backend import rig_specs
 
 SPECS = {s.display_name if s.device_class[0] == "M" else s.device_class: s
          for s in rig_specs()}

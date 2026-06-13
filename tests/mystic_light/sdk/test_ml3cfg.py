@@ -1,5 +1,5 @@
 from msi_bridge.mystic_light.sdk import ml3cfg
-from tests.sdk.fake_ml3cfg import FakeMl3Cfg
+from tests.mystic_light.sdk.fake_ml3cfg import FakeMl3Cfg
 
 
 def test_set_synced_clears_others_and_sets_target():

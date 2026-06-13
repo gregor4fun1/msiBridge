@@ -1,9 +1,9 @@
 import pytest
 
 from msi_bridge.mystic_light.errors import MLAPIStatusError
-from tests.sdk.fake_registry import FakeRegistry
-from tests.sdk.fake_ml3cfg import FakeMl3Cfg
-from tests.sdk.test_registry_backend import BLOB, SUPPORT
+from tests.mystic_light.sdk.fake_registry import FakeRegistry
+from tests.mystic_light.sdk.fake_ml3cfg import FakeMl3Cfg
+from tests.mystic_light.sdk.test_registry_backend import BLOB, SUPPORT
 from msi_bridge.mystic_light.sdk import support_db as db
 from msi_bridge.mystic_light.sdk.registry_backend import RegistryBackend
 

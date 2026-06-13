@@ -31,7 +31,7 @@ def test_brightness_on_ram_409(client):
 
 
 def test_post_brightness_eventually_applied(client):
-    from tests.api.conftest import wait_for
+    from tests.mystic_light.api.conftest import wait_for
     client.post("/mystic-light/brightness", json={"type": "MSI_MB", "index": 0, "level": 4})
 
     def applied():
@@ -43,7 +43,7 @@ def test_post_brightness_eventually_applied(client):
 
 
 def test_post_speed_eventually_applied(client):
-    from tests.api.conftest import wait_for
+    from tests.mystic_light.api.conftest import wait_for
     client.post("/mystic-light/speed", json={"type": "MSI_MB", "index": 0, "speed": 1})
 
     def applied():

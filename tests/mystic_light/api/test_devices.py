@@ -1,4 +1,4 @@
-from tests.api.conftest import wait_for
+from tests.mystic_light.api.conftest import wait_for
 
 
 def test_devices_returns_seven_live_areas(client):

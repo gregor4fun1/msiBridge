@@ -18,7 +18,7 @@ def test_post_color_unknown_area_404(client):
 
 
 def test_post_color_eventually_applied(client, fake_backend):
-    from tests.api.conftest import wait_for
+    from tests.mystic_light.api.conftest import wait_for
     client.post("/mystic-light/color", json={"type": "MSI_MB", "index": 0,
                                      "r": 7, "g": 8, "b": 9})
     applied = wait_for(lambda: [c for c in fake_backend.calls if c[0] == "apply_bulk"])
@@ -39,7 +39,7 @@ def test_post_style_unsupported_returns_409(client):
 
 
 def test_post_style_eventually_applied(client):
-    from tests.api.conftest import wait_for
+    from tests.mystic_light.api.conftest import wait_for
     client.post("/mystic-light/style", json={"type": "MSI_MB", "index": 0, "style": "Breathing"})
 
     def applied():

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from msi_bridge.main import create_app
 from msi_bridge.mystic_light.sdk import controller as ctrl_module
 from msi_bridge.mystic_light.sdk.controller import MysticLightController
-from tests.sdk.fake_backend import FakeBackend
+from tests.mystic_light.sdk.fake_backend import FakeBackend
 
 
 @pytest.fixture

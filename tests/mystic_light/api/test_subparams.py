@@ -1,4 +1,4 @@
-from tests.api.conftest import wait_for
+from tests.mystic_light.api.conftest import wait_for
 
 
 def test_apply_with_params_202_and_applied(client, fake_backend):
