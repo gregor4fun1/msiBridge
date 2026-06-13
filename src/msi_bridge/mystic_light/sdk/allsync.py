@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from msi_bridge.sdk import settingdata, subparams
+from msi_bridge.mystic_light.sdk import settingdata, subparams
 
 TYPE_FOR_CLASS = {"M": "MSI_MB", "V": "MSI_VGA", "T": "MSI_DRAM"}
 BUTTON_FOR_CLASS = {"M": "Style_Button_MB", "V": "Style_Button_VGA",

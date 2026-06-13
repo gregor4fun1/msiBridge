@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Protocol
 
-from msi_bridge.sdk.support_db import PerAreaSpec
+from msi_bridge.mystic_light.sdk.support_db import PerAreaSpec
 
 # EnumStyle ids that gate sub-params (see the notes).
 OFF = 0x13

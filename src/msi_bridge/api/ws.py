@@ -15,7 +15,7 @@ from msi_bridge.models import (
     SetSpeedRequest,
     SetStyleRequest,
 )
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 
 logger = logging.getLogger("msi_bridge.ws")
 router = APIRouter()

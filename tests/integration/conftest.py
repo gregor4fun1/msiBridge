@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 
 
 @pytest.fixture

@@ -4,8 +4,8 @@ from msi_bridge.errors import MLAPIStatusError
 from tests.sdk.fake_registry import FakeRegistry
 from tests.sdk.fake_ml3cfg import FakeMl3Cfg
 from tests.sdk.test_registry_backend import BLOB, SUPPORT
-from msi_bridge.sdk import support_db as db
-from msi_bridge.sdk.registry_backend import RegistryBackend
+from msi_bridge.mystic_light.sdk import support_db as db
+from msi_bridge.mystic_light.sdk.registry_backend import RegistryBackend
 
 
 def make_backend(reg, ml3, **kw):

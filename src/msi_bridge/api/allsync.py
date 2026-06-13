@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, Request, Response
 
 from msi_bridge.models import AllSyncState, SetAllSyncRequest
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 
 logger = logging.getLogger("msi_bridge.api")
 

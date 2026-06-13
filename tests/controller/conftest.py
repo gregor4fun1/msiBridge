@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 from tests.sdk.fake_backend import FakeBackend
 
 
@@ -11,7 +11,7 @@ def fake_backend() -> FakeBackend:
 
 @pytest.fixture
 async def controller(fake_backend, monkeypatch):
-    from msi_bridge.sdk import controller as ctrl_module
+    from msi_bridge.mystic_light.sdk import controller as ctrl_module
     monkeypatch.setattr(ctrl_module, "RegistryBackend", lambda **kw: fake_backend)
     c = MysticLightController()
     await c.initialize()

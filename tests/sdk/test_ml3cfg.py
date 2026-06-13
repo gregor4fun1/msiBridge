@@ -1,4 +1,4 @@
-from msi_bridge.sdk import ml3cfg
+from msi_bridge.mystic_light.sdk import ml3cfg
 from tests.sdk.fake_ml3cfg import FakeMl3Cfg
 
 

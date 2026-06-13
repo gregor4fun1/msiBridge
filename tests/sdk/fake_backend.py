@@ -2,9 +2,9 @@
 keeps an in-memory live state so /devices and /led/state read back."""
 from __future__ import annotations
 
-from msi_bridge.sdk import subparams
-from msi_bridge.sdk.registry_backend import AreaWrite, LiveArea
-from msi_bridge.sdk.support_db import PerAreaSpec, ui_name
+from msi_bridge.mystic_light.sdk import subparams
+from msi_bridge.mystic_light.sdk.registry_backend import AreaWrite, LiveArea
+from msi_bridge.mystic_light.sdk.support_db import PerAreaSpec, ui_name
 
 # Rig style lists (control-critical IDs; see the format doc).
 _MB_IDS = (0x13, 0x43, 0x2C, 0x44, 0x41, 0x1B, 0x1C, 0x15, 0x45, 0x46,

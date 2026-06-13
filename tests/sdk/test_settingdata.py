@@ -2,7 +2,7 @@
 verbatim pre-Apply capture from the format doc (PCH = magenta)."""
 import pytest
 
-from msi_bridge.sdk import settingdata as sd
+from msi_bridge.mystic_light.sdk import settingdata as sd
 
 BLOB = (
     "M01,MS-7D93_1,PCH,T,7,255,0,255,F,2,5"

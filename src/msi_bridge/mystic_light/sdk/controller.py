@@ -22,9 +22,9 @@ from msi_bridge.errors import (
     MLAPIStatusError,
 )
 from msi_bridge.models import AllSyncState, LedAreaInfo, LedAreaState, RGB
-from msi_bridge.sdk import allsync, subparams
-from msi_bridge.sdk.registry_backend import AreaWrite, RegistryBackend
-from msi_bridge.sdk.support_db import PerAreaSpec
+from msi_bridge.mystic_light.sdk import allsync, subparams
+from msi_bridge.mystic_light.sdk.registry_backend import AreaWrite, RegistryBackend
+from msi_bridge.mystic_light.sdk.support_db import PerAreaSpec
 
 logger = logging.getLogger("msi_bridge.controller")
 

@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
 
 from msi_bridge import main as main_module
-from msi_bridge.sdk import controller as ctrl_module
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk import controller as ctrl_module
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 
 
 def _app(monkeypatch, fake_backend, ui_enabled):

@@ -7,7 +7,7 @@ import pathlib
 
 import pytest
 
-from msi_bridge.sdk import support_db as db
+from msi_bridge.mystic_light.sdk import support_db as db
 
 FIX = pathlib.Path(__file__).parent.parent / "fixtures"
 

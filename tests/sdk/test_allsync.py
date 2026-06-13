@@ -1,7 +1,7 @@
 import pytest
 
-from msi_bridge.sdk import allsync as a
-from msi_bridge.sdk import settingdata
+from msi_bridge.mystic_light.sdk import allsync as a
+from msi_bridge.mystic_light.sdk import settingdata
 
 RIG_CHAN = ("Style_Button_MB|MS-7D93_1|0|5,"
             "Style_Button_VGA|10DE278251321462|5|1,"

@@ -1,8 +1,8 @@
 import pytest
 
 from msi_bridge.errors import MLAPIStatusError
-from msi_bridge.sdk import support_db as db
-from msi_bridge.sdk.registry_backend import AreaWrite, RegistryBackend
+from msi_bridge.mystic_light.sdk import support_db as db
+from msi_bridge.mystic_light.sdk.registry_backend import AreaWrite, RegistryBackend
 from tests.sdk.fake_registry import FakeRegistry
 
 BLOB = (
@@ -220,7 +220,7 @@ def test_apply_bulk_true_noop_when_nothing_changed():
 
 def test_service_and_process_checks_suppress_console_window(monkeypatch):
     # Frozen windowed exe: sc/tasklist children must not flash a console window.
-    import msi_bridge.sdk.registry_backend as rb
+    import msi_bridge.mystic_light.sdk.registry_backend as rb
 
     seen = []
 

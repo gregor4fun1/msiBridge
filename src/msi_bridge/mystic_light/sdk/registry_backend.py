@@ -24,8 +24,8 @@ from msi_bridge.errors import (
     MLAPI_TIMEOUT,
     MLAPIStatusError,
 )
-from msi_bridge.sdk import allsync, settingdata, subparams
-from msi_bridge.sdk.ml3cfg import (
+from msi_bridge.mystic_light.sdk import allsync, settingdata, subparams
+from msi_bridge.mystic_light.sdk.ml3cfg import (
     KernelMl3Cfg,
     Ml3Cfg,
     clear_all,
@@ -33,7 +33,7 @@ from msi_bridge.sdk.ml3cfg import (
     set_synced,
     strip_device,
 )
-from msi_bridge.sdk.support_db import PerAreaSpec, SupportDb
+from msi_bridge.mystic_light.sdk.support_db import PerAreaSpec, SupportDb
 
 logger = logging.getLogger("msi_bridge.registry_backend")
 
@@ -273,7 +273,7 @@ class RegistryBackend:
 
     @staticmethod
     def _minimal_spec(entry: settingdata.DeviceEntry, device_name: str) -> PerAreaSpec:
-        from msi_bridge.sdk.support_db import STATIC_STYLE_ID, ui_name
+        from msi_bridge.mystic_light.sdk.support_db import STATIC_STYLE_ID, ui_name
         return PerAreaSpec(
             device_class=entry.type_code, match_key=entry.match_key,
             display_name=entry.match_key,

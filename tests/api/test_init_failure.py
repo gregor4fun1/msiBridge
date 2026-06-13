@@ -3,8 +3,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from msi_bridge.main import create_app
-from msi_bridge.sdk import controller as ctrl_module
-from msi_bridge.sdk.controller import MysticLightController
+from msi_bridge.mystic_light.sdk import controller as ctrl_module
+from msi_bridge.mystic_light.sdk.controller import MysticLightController
 from tests.sdk.fake_backend import FakeBackend
 
 
