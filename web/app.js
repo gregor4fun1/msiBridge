@@ -13,8 +13,8 @@ const ALLSYNC_PARAM = {  // mode name -> param kind (none => no param control)
   CPUTemp: "cpu_temp", Music: "music",
 };
 
-let AREAS = [];      // from /devices
-let ALLSYNC = null;  // from /led/allsync
+let AREAS = [];      // from /mystic-light/devices
+let ALLSYNC = null;  // from /mystic-light/allsync
 let activeTab = "allsync";
 
 const $ = (s) => document.querySelector(s);
@@ -241,7 +241,7 @@ function devicePanel(type) {
           if (Object.keys(p).length) item.params = p;
           items = [item];
         }
-        await api("POST", "/led/apply", { areas: items });
+        await api("POST", "/mystic-light/apply", { areas: items });
         await load();
       } catch (e) { showError(e.message); }
       finally { applyBtn.disabled = false; }
@@ -336,7 +336,7 @@ function allSyncPanel() {
     try {
       const devices = types.filter((t) => checks[t].checked);
       if (!devices.length) throw new Error("select at least one device");
-      await api("POST", "/led/allsync", { devices, mode: selMode, params: paramGet() });
+      await api("POST", "/mystic-light/allsync", { devices, mode: selMode, params: paramGet() });
       await load();
     } catch (e) { showError(e.message); }
     finally { applyBtn.disabled = false; }
@@ -344,7 +344,7 @@ function allSyncPanel() {
   const disableBtn = el("button", { type: "button" }, "Disable All-Sync");
   disableBtn.addEventListener("click", async () => {
     disableBtn.disabled = true; showError("");
-    try { await api("DELETE", "/led/allsync"); await load(); }
+    try { await api("DELETE", "/mystic-light/allsync"); await load(); }
     catch (e) { showError(e.message); }
     finally { disableBtn.disabled = false; }
   });
@@ -375,9 +375,9 @@ async function load() {
     const h = await api("GET", "/healthz");
     const ok = h.status === "ok";
     setStatus(ok ? `ok · ${h.areas} areas` : `degraded: ${h.error || "?"}`, ok);
-    const dev = await api("GET", "/devices");
+    const dev = await api("GET", "/mystic-light/devices");
     AREAS = dev.areas || [];
-    try { ALLSYNC = await api("GET", "/led/allsync"); } catch (_) { ALLSYNC = null; }
+    try { ALLSYNC = await api("GET", "/mystic-light/allsync"); } catch (_) { ALLSYNC = null; }
     if (activeTab !== "allsync" && !deviceTypesInOrder().includes(activeTab)) activeTab = "allsync";
     showError("");
     render();
