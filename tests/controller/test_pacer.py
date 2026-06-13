@@ -1,4 +1,4 @@
-from msi_bridge.errors import MLAPI_TIMEOUT, MLAPIStatusError
+from msi_bridge.mystic_light.errors import MLAPI_TIMEOUT, MLAPIStatusError
 
 
 async def test_apply_error_recorded_in_last_apply(controller, fake_backend):

@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.errors import MLAPIStatusError
+from msi_bridge.mystic_light.errors import MLAPIStatusError
 
 
 async def test_set_brightness_enqueues_and_applies(controller):

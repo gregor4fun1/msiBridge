@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from msi_bridge.config import settings
-from msi_bridge.errors import MLAPIStatusError, mlapi_status_to_http
+from msi_bridge.mystic_light.errors import MLAPIStatusError, mlapi_status_to_http
 from msi_bridge.models import ErrorResponse, HealthResponse
 from msi_bridge.runtime import configure_logging, web_dir
 from msi_bridge.mystic_light.sdk.controller import MysticLightController

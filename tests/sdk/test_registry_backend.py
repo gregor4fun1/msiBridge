@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.errors import MLAPIStatusError
+from msi_bridge.mystic_light.errors import MLAPIStatusError
 from msi_bridge.mystic_light.sdk import support_db as db
 from msi_bridge.mystic_light.sdk.registry_backend import AreaWrite, RegistryBackend
 from tests.sdk.fake_registry import FakeRegistry

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from msi_bridge.errors import (
+from msi_bridge.mystic_light.errors import (
     MLAPI_DEVICE_NOT_FOUND,
     MLAPI_INVALID_ARGUMENT,
     MLAPI_NOT_INITIALIZED,

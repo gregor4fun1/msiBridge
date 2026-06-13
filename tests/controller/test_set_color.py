@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.errors import MLAPIStatusError
+from msi_bridge.mystic_light.errors import MLAPIStatusError
 
 
 async def test_set_color_enqueues_then_drain_applies_static_rgb(controller, fake_backend):

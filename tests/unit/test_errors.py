@@ -1,6 +1,6 @@
 import pytest
 
-from msi_bridge.errors import (
+from msi_bridge.mystic_light.errors import (
     MLAPI_STATUS_NAMES,
     MLAPIStatusError,
     SdkNotInitializedError,
