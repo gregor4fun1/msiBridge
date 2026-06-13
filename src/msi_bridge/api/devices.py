@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from msi_bridge.models import DevicesResponse, LedAreaState
+from msi_bridge.mystic_light.models import DevicesResponse, LedAreaState
 from msi_bridge.mystic_light.sdk.controller import MysticLightController
 
 router = APIRouter()

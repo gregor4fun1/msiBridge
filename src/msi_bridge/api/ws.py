@@ -9,7 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from msi_bridge.mystic_light.errors import MLAPIStatusError
-from msi_bridge.models import (
+from msi_bridge.mystic_light.models import (
     SetBrightnessRequest,
     SetColorRequest,
     SetSpeedRequest,

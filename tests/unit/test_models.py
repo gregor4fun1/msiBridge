@@ -1,12 +1,11 @@
 import pytest
 from pydantic import ValidationError
 
-from msi_bridge.models import (
+from msi_bridge.models import ErrorResponse, HealthResponse
+from msi_bridge.mystic_light.models import (
     ApplyAreaItem,
     AreaRef,
     DevicesResponse,
-    ErrorResponse,
-    HealthResponse,
     LedAreaInfo,
     LedAreaState,
     RGB,
@@ -87,25 +86,25 @@ def test_error_response():
 
 
 def test_apply_request_requires_at_least_one_area():
-    from msi_bridge.models import ApplyRequest
+    from msi_bridge.mystic_light.models import ApplyRequest
     with pytest.raises(ValidationError):
         ApplyRequest(areas=[])
 
 
 def test_apply_area_item_optional_fields_default_none():
-    from msi_bridge.models import ApplyAreaItem
+    from msi_bridge.mystic_light.models import ApplyAreaItem
     item = ApplyAreaItem(type="MSI_MB", index=0, r=1, g=2, b=3)
     assert item.mode is None and item.brightness is None and item.speed is None
 
 
 def test_apply_area_item_rejects_out_of_range_channel():
-    from msi_bridge.models import ApplyAreaItem
+    from msi_bridge.mystic_light.models import ApplyAreaItem
     with pytest.raises(ValidationError):
         ApplyAreaItem(type="MSI_MB", index=0, r=256)
 
 
 def test_led_area_info_live_fields_optional():
-    from msi_bridge.models import LedAreaInfo
+    from msi_bridge.mystic_light.models import LedAreaInfo
     info = LedAreaInfo(type="MSI_MB", index=0, display_name="PCH",
                        device_name="MSI MS-7D93", supported_styles=["Static"],
                        supported_modes=["Static"], led_names=[], max_bright=5,
@@ -145,7 +144,7 @@ def test_area_info_has_param_discovery_fields():
 
 
 def test_allsync_models():
-    from msi_bridge.models import AllSyncState, SetAllSyncRequest
+    from msi_bridge.mystic_light.models import AllSyncState, SetAllSyncRequest
     st = AllSyncState(devices=["MSI_MB", "MSI_DRAM"], mode="Breath",
                       params={"color": [255, 0, 255]})
     assert st.devices == ["MSI_MB", "MSI_DRAM"]

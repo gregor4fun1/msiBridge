@@ -21,7 +21,7 @@ from msi_bridge.mystic_light.errors import (
     MLAPI_NOT_SUPPORTED,
     MLAPIStatusError,
 )
-from msi_bridge.models import AllSyncState, LedAreaInfo, LedAreaState, RGB
+from msi_bridge.mystic_light.models import AllSyncState, LedAreaInfo, LedAreaState, RGB
 from msi_bridge.mystic_light.sdk import allsync, subparams
 from msi_bridge.mystic_light.sdk.registry_backend import AreaWrite, RegistryBackend
 from msi_bridge.mystic_light.sdk.support_db import PerAreaSpec

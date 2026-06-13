@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from msi_bridge.models import (
+from msi_bridge.mystic_light.models import (
     ApplyRequest,
     SetBrightnessRequest,
     SetColorRequest,
